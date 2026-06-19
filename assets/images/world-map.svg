@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" fill="none">
+  <rect width="1000" height="500" fill="none"/>
+  <!-- Simplified world map outline dots -->
+  <g fill="#ffffff" opacity="0.4">
+    <!-- North America -->
+    <ellipse cx="180" cy="160" rx="90" ry="60"/>
+    <!-- South America -->
+    <ellipse cx="240" cy="320" rx="55" ry="80"/>
+    <!-- Europe -->
+    <ellipse cx="480" cy="140" rx="50" ry="40"/>
+    <!-- Africa -->
+    <ellipse cx="490" cy="290" rx="60" ry="90"/>
+    <!-- Asia -->
+    <ellipse cx="680" cy="160" rx="130" ry="70"/>
+    <!-- Australia -->
+    <ellipse cx="780" cy="360" rx="60" ry="40"/>
+  </g>
+  <!-- Grid lines -->
+  <g stroke="#ffffff" stroke-width="0.5" opacity="0.15">
+    <line x1="0" y1="250" x2="1000" y2="250"/>
+    <line x1="500" y1="0" x2="500" y2="500"/>
+    <line x1="0" y1="125" x2="1000" y2="125"/>
+    <line x1="0" y1="375" x2="1000" y2="375"/>
+    <line x1="250" y1="0" x2="250" y2="500"/>
+    <line x1="750" y1="0" x2="750" y2="500"/>
+  </g>
+</svg>

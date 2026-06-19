@@ -1,0 +1,69 @@
+/* ===== RTL — Persian/Dari with Vazirmatn ===== */
+body.rtl {
+  direction: rtl;
+  text-align: right;
+  font-family: 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif;
+  line-height: 1.8; /* Persian text needs more line height */
+}
+
+/* Typography refinements for Vazirmatn */
+body.rtl h1, body.rtl h2, body.rtl h3, body.rtl h4 {
+  font-family: 'Vazirmatn', sans-serif;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+body.rtl p, body.rtl a, body.rtl label, body.rtl button, body.rtl input, body.rtl select, body.rtl textarea {
+  font-family: 'Vazirmatn', sans-serif;
+}
+body.rtl .btn { letter-spacing: 0; font-weight: 700; }
+body.rtl .section-tag { letter-spacing: 0.5px; }
+body.rtl .hero-eyebrow { letter-spacing: 0.5px; }
+body.rtl .stat-label { letter-spacing: 0; }
+
+/* Layout flips */
+body.rtl .main-nav { flex-direction: row-reverse; }
+body.rtl .header-inner { flex-direction: row-reverse; }
+body.rtl .hero-btns { flex-direction: row-reverse; }
+body.rtl .footer-grid { direction: rtl; }
+body.rtl .value-item { flex-direction: row-reverse; }
+body.rtl .contact-info-item { flex-direction: row-reverse; }
+body.rtl .search-bar { flex-direction: row-reverse; }
+body.rtl .back-link { flex-direction: row-reverse; }
+body.rtl .news-meta { flex-direction: row-reverse; }
+body.rtl .hero-stats { flex-direction: row-reverse; }
+
+/* Form inputs */
+body.rtl .form-group input,
+body.rtl .form-group select,
+body.rtl .form-group textarea { text-align: right; direction: rtl; }
+
+/* Alert border side */
+body.rtl .alert { border-left: none; border-right: 4px solid; }
+body.rtl .alert-success { border-right-color: #28a745; }
+body.rtl .alert-error   { border-right-color: var(--flare); }
+
+/* Nav underline animation */
+body.rtl .main-nav a::after { left: auto; right: 50%; left: 50%; }
+body.rtl .main-nav a:hover::after,
+body.rtl .main-nav a.active::after { left: 16px; right: 16px; }
+
+/* Card link arrow flip */
+body.rtl .card-link::after { content: ' ←'; }
+
+/* Footer col text */
+body.rtl .footer-col { text-align: right; }
+body.rtl .footer-brand p { text-align: right; }
+
+/* Contact info item text */
+body.rtl .contact-info-item > div { text-align: right; }
+
+/* About split — visual goes to right on RTL */
+body.rtl .about-split { direction: rtl; }
+
+/* Mobile nav RTL */
+@media (max-width: 768px) {
+  body.rtl .main-nav { text-align: right; }
+  body.rtl .main-nav a { text-align: right; }
+  body.rtl .hero-btns { flex-direction: column; align-items: stretch; }
+  body.rtl .hero-stats { flex-direction: row-reverse; flex-wrap: wrap; }
+}
