@@ -1,54 +1,63 @@
-# Raham Immigration Website
+# JahanPaiwand (جهان پیوند) — Immigration Website
+
+Premium bilingual (EN/FA) immigration consulting website.
+Redesigned from Raham Immigration → JahanPaiwand.
 
 ## Quick Setup
 
 ### 1. Place files
-Copy the `raham/` folder into your XAMPP/Laragon `htdocs` directory.
+Copy the `Raham/` folder into your XAMPP/Laragon `htdocs` directory.
 
 ### 2. Create database
 - Open phpMyAdmin → create database `raham_db`
 - Import `database/raham.sql`
 
-### 3. Configure DB
-Edit `includes/db.php` if your MySQL credentials differ from defaults:
+### 3. Configure DB (if needed)
+Edit `includes/db.php` if your credentials differ:
 ```php
 define('DB_USER', 'root');
 define('DB_PASS', '');
 ```
 
 ### 4. Run
-Visit: `http://localhost/raham/`  
-Admin: `http://localhost/raham/admin/login.php`
+- Site: `http://localhost/Raham/`
+- Admin: `http://localhost/Raham/admin/login.php`
 
 **Default admin credentials:**
-- Username: `admin`
+- Username: `admin@jahanpaiwand.com`
 - Password: `admin123`
 
-> Change the password immediately after first login via phpMyAdmin:
-> `UPDATE admin_users SET password = '$2y$10$...' WHERE username='admin';`
-> Generate hash with: `echo password_hash('yourpassword', PASSWORD_DEFAULT);`
+> ⚠️ Change the password immediately after first login.
 
-## Structure
-- `index.php` — Home page
-- `services.php` — Services list + detail
-- `news.php` — News/blog + search
-- `countries.php` — Country cards + detail
-- `about.php` — About page
-- `contact.php` — Contact form (saves to DB)
-- `admin/` — Admin dashboard (CRUD for all content)
-- `assets/css/main.css` — All styles (no frameworks)
-- `assets/css/rtl.css` — RTL overrides for Persian
-- `uploads/` — Uploaded images land here
+## Upload Your Logo
+1. Go to Admin → Settings → Branding & Identity
+2. Upload your logo file (PNG with transparent background recommended)
+3. The logo updates everywhere automatically — no code changes needed.
 
 ## Language Switching
 Append `?lang=fa` or `?lang=en` to any URL, or click the language button in the header.
 
-## Admin Panel Pages
-| Page | URL |
-|------|-----|
-| Dashboard | `/raham/admin/` |
-| News CRUD | `/raham/admin/news.php` |
-| Services CRUD | `/raham/admin/services.php` |
-| Countries CRUD | `/raham/admin/countries.php` |
-| Contact Messages | `/raham/admin/contacts.php` |
-| Site Settings | `/raham/admin/settings.php` |
+## Project Structure
+```
+Raham/
+├── admin/           Admin panel (CMS)
+├── assets/css/      main.css, rtl.css, admin.css
+├── assets/js/       main.js (vanilla, no dependencies)
+├── assets/images/   world-map.svg, logo.png (your logo goes here)
+├── database/        raham.sql
+├── includes/        db.php, header.php, footer.php, lang.php
+├── uploads/         User-uploaded images (auto-managed)
+├── index.php        Homepage
+├── services.php     Services list + detail
+├── countries.php    Countries list + detail
+├── news.php         News + search + filter
+├── about.php        About page
+└── contact.php      Contact form
+```
+
+## Design System
+- Primary Blue: `#05308C`
+- Primary Red:  `#BD031A`
+- Dark Navy:    `#0A0B3D`
+- Background:   `#FEFDF9`
+- Fonts: Plus Jakarta Sans (EN) + Vazirmatn (FA)
