@@ -1,15 +1,18 @@
 <?php
 $adminPage = basename($_SERVER['PHP_SELF'], '.php');
+/* Use logo_admin if set, fall back to site_logo, then fallback text */
 $logoSrc   = '';
 try {
-    $__s = $pdo->prepare("SELECT value_en FROM settings WHERE setting_key='site_logo'");
-    $__s->execute();
-    $__row = $__s->fetch();
-    if ($__row && $__row['value_en']) {
-        $logoSrc = base_url('uploads/' . htmlspecialchars($__row['value_en']));
-    }
-} catch (Exception $e) { /* ignore */ }
+    $__stmt = $pdo->query("SELECT setting_key, value_en FROM settings WHERE setting_key IN ('logo_admin','site_logo','favicon')");
+    $__logos = [];
+    foreach ($__stmt->fetchAll() as $__r) $__logos[$__r['setting_key']] = $__r['value_en'];
+    $__key = !empty($__logos['logo_admin']) ? 'logo_admin' : 'site_logo';
+    if (!empty($__logos[$__key])) $logoSrc = base_url('uploads/' . $__logos[$__key]);
+    // Dynamic favicon
+    $__fav = $__logos['favicon'] ?? '';
+} catch (Exception $e) { $__fav = ''; }
 if (!$logoSrc) $logoSrc = asset('images/logo.png');
+$__favHref = $__fav ? base_url('uploads/' . $__fav) : asset('images/favicon.ico');
 ?>
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
@@ -18,7 +21,7 @@ if (!$logoSrc) $logoSrc = asset('images/logo.png');
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JahanPaiwand Admin — <?= ucfirst($adminPage) ?></title>
   <meta name="robots" content="noindex,nofollow">
-  <link rel="icon" type="image/x-icon" href="<?= asset('images/favicon.ico') ?>">
+  <link rel="icon" type="image/x-icon" href="<?= $__favHref ?>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="<?= asset('css/admin.css') ?>">
 </head>

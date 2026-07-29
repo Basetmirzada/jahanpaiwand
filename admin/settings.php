@@ -3,226 +3,588 @@ session_start();
 require_once '../includes/db.php';
 require_once 'includes/auth.php';
 
-$uploadDir = dirname(__DIR__) . '/uploads/';
+$uploadDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR;
+
 $success = $error = '';
 
+/* ═══════════════════════════════════════════════════════
+   POST HANDLER
+═══════════════════════════════════════════════════════ */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Save text settings
-    if (!empty($_POST['settings'])) {
-        foreach ($_POST['settings'] as $key => $vals) {
+    // CSRF Protection
+    csrf_verify();
+
+    $action = $_POST['action'] ?? 'save_settings';
+
+    /* ── DELETE a logo ── */
+    if ($action === 'delete_logo') {
+        $key = $_POST['logo_key'] ?? '';
+        $allowedKeys = ['site_logo','logo_white','logo_footer','logo_mobile','logo_admin','favicon',
+                        'hero_bg','hero_image','about_image','seo_og_image'];
+        if (in_array($key, $allowedKeys)) {
+            $stmt = $pdo->prepare("SELECT value_en FROM settings WHERE setting_key=?");
+            $stmt->execute([$key]);
+            $old = $stmt->fetchColumn();
+            secure_delete_upload($old, $uploadDir);
             $pdo->prepare("INSERT INTO settings (setting_key,value_en,value_fa) VALUES (?,?,?)
-                ON DUPLICATE KEY UPDATE value_en=VALUES(value_en), value_fa=VALUES(value_fa)")
-                ->execute([$key, $vals['en'] ?? '', $vals['fa'] ?? '']);
+                ON DUPLICATE KEY UPDATE value_en='', value_fa=''")->execute([$key,'','']);
         }
+        header('Location: ' . base_url('admin/settings.php?saved=1')); exit;
     }
 
-    // Handle image uploads
-    $imageKeys = ['site_logo','hero_bg','about_image'];
-    foreach ($imageKeys as $key) {
-        if (!empty($_FILES[$key]['name'])) {
-            $file = $_FILES[$key];
-            $allowed = ['image/jpeg','image/png','image/gif','image/webp','image/svg+xml'];
-            if (!in_array($file['type'], $allowed)) {
-                $error = "Invalid file type for $key."; continue;
+    /* ── SAVE SETTINGS ── */
+    if ($action === 'save_settings') {
+        // Text settings
+        if (!empty($_POST['settings'])) {
+            foreach ($_POST['settings'] as $key => $vals) {
+                $pdo->prepare("INSERT INTO settings (setting_key,value_en,value_fa) VALUES (?,?,?)
+                    ON DUPLICATE KEY UPDATE value_en=VALUES(value_en), value_fa=VALUES(value_fa)")
+                    ->execute([$key, $vals['en'] ?? '', $vals['fa'] ?? '']);
             }
-            if ($file['size'] > 5 * 1024 * 1024) {
-                $error = "File too large for $key (max 5MB)."; continue;
-            }
-            $ext      = pathinfo($file['name'], PATHINFO_EXTENSION);
-            $filename = $key . '_' . time() . '.' . $ext;
-            if (move_uploaded_file($file['tmp_name'], $uploadDir . $filename)) {
-                // Delete old file
-                $old = $pdo->prepare("SELECT value_en FROM settings WHERE setting_key=?");
-                $old->execute([$key]);
-                $oldFile = $old->fetchColumn();
-                if ($oldFile && file_exists($uploadDir . $oldFile)) @unlink($uploadDir . $oldFile);
+        }
 
+        // Image/logo uploads using centralized secure_upload
+        $imageKeys = ['site_logo','logo_white','logo_footer','logo_mobile','logo_admin','favicon',
+                      'hero_bg','hero_image','about_image','seo_og_image'];
+        foreach ($imageKeys as $key) {
+            if (!empty($_FILES[$key]['name'])) {
+                $result = secure_upload($_FILES[$key], $key, $uploadDir);
+                if (is_array($result) && isset($result['error'])) {
+                    $error = $result['error']; break;
+                }
+                $filename = $result;
+                // Delete old file
+                $stmt = $pdo->prepare("SELECT value_en FROM settings WHERE setting_key=?");
+                $stmt->execute([$key]);
+                secure_delete_upload($stmt->fetchColumn(), $uploadDir);
                 $pdo->prepare("INSERT INTO settings (setting_key,value_en,value_fa) VALUES (?,?,?)
                     ON DUPLICATE KEY UPDATE value_en=VALUES(value_en), value_fa=VALUES(value_fa)")
                     ->execute([$key, $filename, $filename]);
             }
         }
-    }
-
-    if (!$error) {
-        header('Location: '.base_url('admin/settings.php?saved=1')); exit;
+        if (!$error) { header('Location: ' . base_url('admin/settings.php?saved=1')); exit; }
     }
 }
 
+/* ── Load all settings ── */
 $rows = $pdo->query("SELECT * FROM settings ORDER BY setting_key")->fetchAll();
-$settings = [];
-foreach ($rows as $r) $settings[$r['setting_key']] = $r;
+$S = [];
+foreach ($rows as $r) $S[$r['setting_key']] = $r;
 
-function sv($settings, $key, $lang='en') {
-    return $settings[$key]['value_'.$lang] ?? $settings[$key]['value_en'] ?? '';
+function sv($S, $key, $lang = 'en') {
+    return $S[$key]['value_' . $lang] ?? $S[$key]['value_en'] ?? '';
+}
+function imgPreview($S, $key, $uploadDir, $baseUrl) {
+    $val = $S[$key]['value_en'] ?? '';
+    if (!$val || !file_exists($uploadDir . $val)) return null;
+    return $baseUrl . $val;
 }
 
 include 'includes/admin_header.php';
 ?>
 
-<?php if (isset($_GET['saved'])): ?><div class="alert alert-success" style="margin-bottom:20px">✅ Settings saved successfully.</div><?php endif; ?>
-<?php if ($error): ?><div class="alert alert-error" style="margin-bottom:20px"><?= htmlspecialchars($error) ?></div><?php endif; ?>
+<?php if (isset($_GET['saved'])): ?>
+<div class="alert alert-success" style="margin-bottom:20px">✅ Settings saved successfully.</div>
+<?php endif; ?>
+<?php if ($error): ?>
+<div class="alert alert-error" style="margin-bottom:20px"><?= htmlspecialchars($error) ?></div>
+<?php endif; ?>
 
 <form method="POST" enctype="multipart/form-data">
+<?= csrf_field() ?>
+<input type="hidden" name="action" value="save_settings">
 
-  <!-- ===== BRANDING ===== -->
-  <div class="settings-section">
-    <div class="settings-section-title">🎨 Branding & Identity</div>
+<!-- ═══════════════════════════════════════════════════════
+     SECTION: BRANDING & LOGOS
+═══════════════════════════════════════════════════════ -->
+<div class="settings-section">
+  <div class="settings-section-title">🎨 Branding & Logo Management</div>
 
-    <div class="settings-row">
-      <div class="settings-label">
-        <strong>Site Logo</strong>
-        <span>Displayed in header, footer & admin</span>
-      </div>
-      <div class="settings-control">
-        <?php $logo = sv($settings,'site_logo'); ?>
-        <?php if ($logo): ?>
-        <div class="current-image">
-          <img src="<?= base_url('uploads/'.htmlspecialchars($logo)) ?>" alt="Current Logo" style="max-height:60px;mix-blend-mode:multiply;background:#f0f2f8;padding:8px;border-radius:8px">
-          <span class="current-label">Current logo</span>
-        </div>
-        <?php endif; ?>
-        <input type="file" name="site_logo" accept="image/*" class="file-input">
-        <span class="file-hint">PNG with transparent background recommended. Max 5MB.</span>
-      </div>
+  <!-- SITE LOGO (Primary) -->
+  <div class="settings-row">
+    <div class="settings-label">
+      <strong>Site Logo (Primary)</strong>
+      <span>Main logo in header and admin panel</span>
+      <span style="display:block;margin-top:4px;color:var(--blue);font-weight:600;font-size:.8rem">📐 Recommended: 220×60 px</span>
     </div>
-
-    <div class="settings-row">
-      <div class="settings-label">
-        <strong>Site Name</strong>
-        <span>Shown in browser tab & SEO</span>
+    <div class="settings-control">
+      <?php $img = imgPreview($S, 'site_logo', $uploadDir, base_url('uploads/')); if ($img): ?>
+      <div class="current-image">
+        <img src="<?= htmlspecialchars($img) ?>" alt="Site Logo" style="max-height:60px;mix-blend-mode:multiply;background:#f5f7ff;padding:8px;border-radius:8px">
+        <span class="current-label"><?= basename($img) ?></span>
+        <form method="POST" style="display:inline;margin:0">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="delete_logo">
+          <input type="hidden" name="logo_key" value="site_logo">
+          <button type="submit" class="btn-sm btn-delete" onclick="return confirm('Delete this logo?')" style="margin-left:8px">Remove</button>
+        </form>
       </div>
-      <div class="settings-control">
-        <div class="bilingual-inputs">
-          <div class="form-group"><label>English</label><input type="text" name="settings[site_title][en]" value="<?= htmlspecialchars(sv($settings,'site_title')) ?>"></div>
-          <div class="form-group"><label>فارسی</label><input type="text" name="settings[site_title][fa]" value="<?= htmlspecialchars(sv($settings,'site_title','fa')) ?>" dir="rtl"></div>
+      <?php endif; ?>
+      <input type="file" name="site_logo" accept="image/*" class="file-input">
+      <span class="file-hint">PNG with transparent background recommended. Max 2 MB. SVG, PNG, WEBP supported.</span>
+    </div>
+  </div>
+
+  <!-- WHITE LOGO -->
+  <div class="settings-row">
+    <div class="settings-label">
+      <strong>White Logo (Inverted)</strong>
+      <span>For dark header/footer backgrounds</span>
+      <span style="display:block;margin-top:4px;color:var(--blue);font-weight:600;font-size:.8rem">📐 Recommended: 220×60 px</span>
+    </div>
+    <div class="settings-control">
+      <?php $img = imgPreview($S, 'logo_white', $uploadDir, base_url('uploads/')); if ($img): ?>
+      <div class="current-image" style="background:#0A0B3D">
+        <img src="<?= htmlspecialchars($img) ?>" alt="White Logo" style="max-height:60px;padding:8px;border-radius:8px">
+        <span class="current-label" style="color:#fff"><?= basename($img) ?></span>
+        <form method="POST" style="display:inline;margin:0">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="delete_logo">
+          <input type="hidden" name="logo_key" value="logo_white">
+          <button type="submit" class="btn-sm btn-delete" onclick="return confirm('Delete?')">Remove</button>
+        </form>
+      </div>
+      <?php endif; ?>
+      <input type="file" name="logo_white" accept="image/*" class="file-input">
+      <span class="file-hint">Use white/light color logo for dark backgrounds. SVG or PNG with transparency.</span>
+    </div>
+  </div>
+
+  <!-- FOOTER LOGO -->
+  <div class="settings-row">
+    <div class="settings-label">
+      <strong>Footer Logo</strong>
+      <span>Shown in site footer</span>
+      <span style="display:block;margin-top:4px;color:var(--blue);font-weight:600;font-size:.8rem">📐 Recommended: 180×50 px</span>
+    </div>
+    <div class="settings-control">
+      <?php $img = imgPreview($S, 'logo_footer', $uploadDir, base_url('uploads/')); if ($img): ?>
+      <div class="current-image" style="background:#0A0B3D">
+        <img src="<?= htmlspecialchars($img) ?>" alt="Footer Logo" style="max-height:50px;padding:8px;border-radius:8px">
+        <span class="current-label" style="color:#fff"><?= basename($img) ?></span>
+        <form method="POST" style="display:inline;margin:0">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="delete_logo">
+          <input type="hidden" name="logo_key" value="logo_footer">
+          <button type="submit" class="btn-sm btn-delete" onclick="return confirm('Delete?')">Remove</button>
+        </form>
+      </div>
+      <?php endif; ?>
+      <input type="file" name="logo_footer" accept="image/*" class="file-input">
+      <span class="file-hint">Optional. If not set, falls back to site_logo.</span>
+    </div>
+  </div>
+
+  <!-- MOBILE LOGO -->
+  <div class="settings-row">
+    <div class="settings-label">
+      <strong>Mobile Logo (Optional)</strong>
+      <span>Compact logo for mobile header</span>
+      <span style="display:block;margin-top:4px;color:var(--blue);font-weight:600;font-size:.8rem">📐 Recommended: 140×40 px</span>
+    </div>
+    <div class="settings-control">
+      <?php $img = imgPreview($S, 'logo_mobile', $uploadDir, base_url('uploads/')); if ($img): ?>
+      <div class="current-image">
+        <img src="<?= htmlspecialchars($img) ?>" alt="Mobile Logo" style="max-height:40px;mix-blend-mode:multiply;background:#f5f7ff;padding:6px;border-radius:6px">
+        <span class="current-label"><?= basename($img) ?></span>
+        <form method="POST" style="display:inline;margin:0">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="delete_logo">
+          <input type="hidden" name="logo_key" value="logo_mobile">
+          <button type="submit" class="btn-sm btn-delete" onclick="return confirm('Delete?')">Remove</button>
+        </form>
+      </div>
+      <?php endif; ?>
+      <input type="file" name="logo_mobile" accept="image/*" class="file-input">
+      <span class="file-hint">Optional. Smaller logo for mobile screens.</span>
+    </div>
+  </div>
+
+  <!-- ADMIN LOGO -->
+  <div class="settings-row">
+    <div class="settings-label">
+      <strong>Admin Panel Logo</strong>
+      <span>Logo shown in admin sidebar</span>
+      <span style="display:block;margin-top:4px;color:var(--blue);font-weight:600;font-size:.8rem">📐 Recommended: 180×50 px</span>
+    </div>
+    <div class="settings-control">
+      <?php $img = imgPreview($S, 'logo_admin', $uploadDir, base_url('uploads/')); if ($img): ?>
+      <div class="current-image" style="background:#0A0B3D">
+        <img src="<?= htmlspecialchars($img) ?>" alt="Admin Logo" style="max-height:50px;padding:8px;border-radius:8px">
+        <span class="current-label" style="color:#fff"><?= basename($img) ?></span>
+        <form method="POST" style="display:inline;margin:0">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="delete_logo">
+          <input type="hidden" name="logo_key" value="logo_admin">
+          <button type="submit" class="btn-sm btn-delete" onclick="return confirm('Delete?')">Remove</button>
+        </form>
+      </div>
+      <?php endif; ?>
+      <input type="file" name="logo_admin" accept="image/*" class="file-input">
+      <span class="file-hint">Optional. If not set, uses site_logo.</span>
+    </div>
+  </div>
+
+  <!-- FAVICON -->
+  <div class="settings-row">
+    <div class="settings-label">
+      <strong>Favicon</strong>
+      <span>Browser tab icon</span>
+      <span style="display:block;margin-top:4px;color:var(--blue);font-weight:600;font-size:.8rem">📐 Recommended: 512×512 px (square)</span>
+    </div>
+    <div class="settings-control">
+      <?php $img = imgPreview($S, 'favicon', $uploadDir, base_url('uploads/')); if ($img): ?>
+      <div class="current-image">
+        <img src="<?= htmlspecialchars($img) ?>" alt="Favicon" style="max-height:48px;border:2px solid var(--border);border-radius:8px">
+        <span class="current-label"><?= basename($img) ?></span>
+        <form method="POST" style="display:inline;margin:0">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="delete_logo">
+          <input type="hidden" name="logo_key" value="favicon">
+          <button type="submit" class="btn-sm btn-delete" onclick="return confirm('Delete?')">Remove</button>
+        </form>
+      </div>
+      <?php endif; ?>
+      <input type="file" name="favicon" accept="image/*" class="file-input">
+      <span class="file-hint">PNG or ICO. Recommended size: 512×512 px (will be resized by browser).</span>
+    </div>
+  </div>
+
+  <!-- SITE TITLE -->
+  <div class="settings-row">
+    <div class="settings-label">
+      <strong>Site Name / Title</strong>
+      <span>Shown in browser tab, footer, and SEO</span>
+    </div>
+    <div class="settings-control">
+      <div class="bilingual-inputs">
+        <div class="form-group">
+          <label>English</label>
+          <input type="text" name="settings[site_title][en]" value="<?= htmlspecialchars(sv($S,'site_title')) ?>">
+        </div>
+        <div class="form-group">
+          <label>فارسی</label>
+          <input type="text" name="settings[site_title][fa]" value="<?= htmlspecialchars(sv($S,'site_title','fa')) ?>" dir="rtl">
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ===== HERO SECTION ===== -->
-  <div class="settings-section">
-    <div class="settings-section-title">🏠 Hero Section (Home Page)</div>
+</div>
 
-    <div class="settings-row">
-      <div class="settings-label">
-        <strong>Hero Background Image</strong>
-        <span>Full-width background behind the hero text</span>
-      </div>
-      <div class="settings-control">
-        <?php $heroBg = sv($settings,'hero_bg'); ?>
-        <?php if ($heroBg): ?>
-        <div class="current-image">
-          <img src="<?= base_url('uploads/'.htmlspecialchars($heroBg)) ?>" alt="Hero BG" style="max-height:80px;border-radius:8px;object-fit:cover;width:160px">
-          <span class="current-label">Current background</span>
-        </div>
-        <?php endif; ?>
-        <input type="file" name="hero_bg" accept="image/*" class="file-input">
-        <span class="file-hint">Recommended: 1920×1080px. Max 5MB.</span>
-      </div>
+<!-- ═══════════════════════════════════════════════════════
+     SECTION: HERO
+═══════════════════════════════════════════════════════ -->
+<div class="settings-section">
+  <div class="settings-section-title">🏠 Hero Section (Home Page)</div>
+
+  <div class="settings-row">
+    <div class="settings-label">
+      <strong>Hero Background Image</strong>
+      <span>Full-width background image behind hero text</span>
+      <span style="display:block;margin-top:4px;color:var(--blue);font-weight:600;font-size:.8rem">📐 Recommended: 1920×1080 px</span>
     </div>
-
-    <div class="settings-row">
-      <div class="settings-label"><strong>Hero Title</strong><span>Main headline</span></div>
-      <div class="settings-control">
-        <div class="bilingual-inputs">
-          <div class="form-group"><label>English</label><input type="text" name="settings[hero_title][en]" value="<?= htmlspecialchars(sv($settings,'hero_title')) ?>"></div>
-          <div class="form-group"><label>فارسی</label><input type="text" name="settings[hero_title][fa]" value="<?= htmlspecialchars(sv($settings,'hero_title','fa')) ?>" dir="rtl"></div>
-        </div>
+    <div class="settings-control">
+      <?php $img = imgPreview($S, 'hero_bg', $uploadDir, base_url('uploads/')); if ($img): ?>
+      <div class="current-image">
+        <img src="<?= htmlspecialchars($img) ?>" alt="Hero BG" style="max-height:80px;border-radius:8px;object-fit:cover;width:160px">
+        <span class="current-label"><?= basename($img) ?></span>
+        <form method="POST" style="display:inline;margin:0">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="delete_logo">
+          <input type="hidden" name="logo_key" value="hero_bg">
+          <button type="submit" class="btn-sm btn-delete" onclick="return confirm('Delete?')">Remove</button>
+        </form>
       </div>
+      <?php endif; ?>
+      <input type="file" name="hero_bg" accept="image/*" class="file-input">
+      <span class="file-hint">JPG or WEBP for best performance. Max 2 MB.</span>
     </div>
+  </div>
 
-    <div class="settings-row">
-      <div class="settings-label"><strong>Hero Subtitle</strong><span>Sub-headline below title</span></div>
-      <div class="settings-control">
-        <div class="bilingual-inputs">
-          <div class="form-group"><label>English</label><input type="text" name="settings[hero_subtitle][en]" value="<?= htmlspecialchars(sv($settings,'hero_subtitle')) ?>"></div>
-          <div class="form-group"><label>فارسی</label><input type="text" name="settings[hero_subtitle][fa]" value="<?= htmlspecialchars(sv($settings,'hero_subtitle','fa')) ?>" dir="rtl"></div>
-        </div>
+  <div class="settings-row">
+    <div class="settings-label">
+      <strong>Hero Feature Image</strong>
+      <span>Decorative image shown alongside hero text</span>
+      <span style="display:block;margin-top:4px;color:var(--blue);font-weight:600;font-size:.8rem">📐 Recommended: 800×600 px</span>
+    </div>
+    <div class="settings-control">
+      <?php $img = imgPreview($S, 'hero_image', $uploadDir, base_url('uploads/')); if ($img): ?>
+      <div class="current-image">
+        <img src="<?= htmlspecialchars($img) ?>" alt="Hero Image" style="max-height:80px;border-radius:8px;object-fit:cover;width:120px">
+        <span class="current-label"><?= basename($img) ?></span>
+        <form method="POST" style="display:inline;margin:0">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="delete_logo">
+          <input type="hidden" name="logo_key" value="hero_image">
+          <button type="submit" class="btn-sm btn-delete" onclick="return confirm('Delete?')">Remove</button>
+        </form>
+      </div>
+      <?php endif; ?>
+      <input type="file" name="hero_image" accept="image/*" class="file-input">
+      <span class="file-hint">Max 2 MB. PNG with transparent background works best.</span>
+    </div>
+  </div>
+
+  <div class="settings-row">
+    <div class="settings-label"><strong>Hero Title</strong><span>Main headline on homepage</span></div>
+    <div class="settings-control">
+      <div class="bilingual-inputs">
+        <div class="form-group"><label>English</label><input type="text" name="settings[hero_title][en]" value="<?= htmlspecialchars(sv($S,'hero_title')) ?>"></div>
+        <div class="form-group"><label>فارسی</label><input type="text" name="settings[hero_title][fa]" value="<?= htmlspecialchars(sv($S,'hero_title','fa')) ?>" dir="rtl"></div>
       </div>
     </div>
   </div>
 
-  <!-- ===== ABOUT ===== -->
-  <div class="settings-section">
-    <div class="settings-section-title">ℹ️ About Section</div>
-
-    <div class="settings-row">
-      <div class="settings-label"><strong>About Image</strong><span>Visual shown on the About page</span></div>
-      <div class="settings-control">
-        <?php $aboutImg = sv($settings,'about_image'); ?>
-        <?php if ($aboutImg): ?>
-        <div class="current-image">
-          <img src="<?= base_url('uploads/'.htmlspecialchars($aboutImg)) ?>" alt="About" style="max-height:80px;border-radius:8px;object-fit:cover;width:120px">
-          <span class="current-label">Current image</span>
-        </div>
-        <?php endif; ?>
-        <input type="file" name="about_image" accept="image/*" class="file-input">
-        <span class="file-hint">Max 5MB.</span>
+  <div class="settings-row">
+    <div class="settings-label"><strong>Hero Subtitle</strong><span>Sub-headline below the main title</span></div>
+    <div class="settings-control">
+      <div class="bilingual-inputs">
+        <div class="form-group"><label>English</label><input type="text" name="settings[hero_subtitle][en]" value="<?= htmlspecialchars(sv($S,'hero_subtitle')) ?>"></div>
+        <div class="form-group"><label>فارسی</label><input type="text" name="settings[hero_subtitle][fa]" value="<?= htmlspecialchars(sv($S,'hero_subtitle','fa')) ?>" dir="rtl"></div>
       </div>
     </div>
+  </div>
+</div>
 
-    <div class="settings-row">
-      <div class="settings-label"><strong>Mission Text</strong><span>About page mission paragraph</span></div>
-      <div class="settings-control">
-        <div class="bilingual-inputs">
-          <div class="form-group"><label>English</label><textarea name="settings[about_mission][en]"><?= htmlspecialchars(sv($settings,'about_mission')) ?></textarea></div>
-          <div class="form-group"><label>فارسی</label><textarea name="settings[about_mission][fa]" dir="rtl"><?= htmlspecialchars(sv($settings,'about_mission','fa')) ?></textarea></div>
-        </div>
+<!-- ═══════════════════════════════════════════════════════
+     SECTION: ABOUT
+═══════════════════════════════════════════════════════ -->
+<div class="settings-section">
+  <div class="settings-section-title">ℹ️ About Section</div>
+
+  <div class="settings-row">
+    <div class="settings-label">
+      <strong>About Image</strong>
+      <span>Visual shown on the About page</span>
+      <span style="display:block;margin-top:4px;color:var(--blue);font-weight:600;font-size:.8rem">📐 Recommended: 700×560 px</span>
+    </div>
+    <div class="settings-control">
+      <?php $img = imgPreview($S, 'about_image', $uploadDir, base_url('uploads/')); if ($img): ?>
+      <div class="current-image">
+        <img src="<?= htmlspecialchars($img) ?>" alt="About" style="max-height:80px;border-radius:8px;object-fit:cover;width:120px">
+        <span class="current-label"><?= basename($img) ?></span>
+        <form method="POST" style="display:inline;margin:0">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="delete_logo">
+          <input type="hidden" name="logo_key" value="about_image">
+          <button type="submit" class="btn-sm btn-delete" onclick="return confirm('Delete?')">Remove</button>
+        </form>
+      </div>
+      <?php endif; ?>
+      <input type="file" name="about_image" accept="image/*" class="file-input">
+      <span class="file-hint">JPG, PNG or WEBP. Max 2 MB.</span>
+    </div>
+  </div>
+
+  <div class="settings-row">
+    <div class="settings-label"><strong>Mission Statement</strong><span>Main paragraph on About page</span></div>
+    <div class="settings-control">
+      <div class="bilingual-inputs">
+        <div class="form-group"><label>English</label><textarea name="settings[about_mission][en]"><?= htmlspecialchars(sv($S,'about_mission')) ?></textarea></div>
+        <div class="form-group"><label>فارسی</label><textarea name="settings[about_mission][fa]" dir="rtl"><?= htmlspecialchars(sv($S,'about_mission','fa')) ?></textarea></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     SECTION: CONTACT
+═══════════════════════════════════════════════════════ -->
+<div class="settings-section">
+  <div class="settings-section-title">📞 Contact Information</div>
+
+  <div class="settings-row">
+    <div class="settings-label"><strong>Email Address</strong><span>Main contact email</span></div>
+    <div class="settings-control">
+      <div class="bilingual-inputs">
+        <div class="form-group"><label>English / Value</label><input type="email" name="settings[contact_email][en]" value="<?= htmlspecialchars(sv($S,'contact_email')) ?>"></div>
+        <div class="form-group"><label>فارسی (optional)</label><input type="text" name="settings[contact_email][fa]" value="<?= htmlspecialchars(sv($S,'contact_email','fa')) ?>" dir="rtl"></div>
       </div>
     </div>
   </div>
 
-  <!-- ===== CONTACT ===== -->
-  <div class="settings-section">
-    <div class="settings-section-title">📞 Contact Information</div>
-
-    <?php
-    $contactFields = [
-      'contact_email'   => ['Email Address', 'email'],
-      'contact_phone'   => ['Phone Number', 'phone'],
-      'contact_address' => ['Office Address', 'address'],
-    ];
-    foreach ($contactFields as $key => [$label, $icon]):
-    ?>
-    <div class="settings-row">
-      <div class="settings-label"><strong><?= $label ?></strong></div>
-      <div class="settings-control">
-        <div class="bilingual-inputs">
-          <div class="form-group"><label>English / Value</label><input type="text" name="settings[<?= $key ?>][en]" value="<?= htmlspecialchars(sv($settings,$key)) ?>"></div>
-          <div class="form-group"><label>فارسی</label><input type="text" name="settings[<?= $key ?>][fa]" value="<?= htmlspecialchars(sv($settings,$key,'fa')) ?>" dir="rtl"></div>
-        </div>
+  <div class="settings-row">
+    <div class="settings-label"><strong>Phone Number</strong><span>Main contact phone</span></div>
+    <div class="settings-control">
+      <div class="bilingual-inputs">
+        <div class="form-group"><label>English / Value</label><input type="text" name="settings[contact_phone][en]" value="<?= htmlspecialchars(sv($S,'contact_phone')) ?>"></div>
+        <div class="form-group"><label>فارسی (optional)</label><input type="text" name="settings[contact_phone][fa]" value="<?= htmlspecialchars(sv($S,'contact_phone','fa')) ?>" dir="rtl"></div>
       </div>
     </div>
-    <?php endforeach; ?>
   </div>
 
-  <div style="padding:0 0 32px">
-    <button type="submit" class="btn-save" style="padding:14px 40px;font-size:1rem">💾 Save All Settings</button>
+  <div class="settings-row">
+    <div class="settings-label"><strong>Office Address</strong><span>Physical office location</span></div>
+    <div class="settings-control">
+      <div class="bilingual-inputs">
+        <div class="form-group"><label>English</label><input type="text" name="settings[contact_address][en]" value="<?= htmlspecialchars(sv($S,'contact_address')) ?>"></div>
+        <div class="form-group"><label>فارسی</label><input type="text" name="settings[contact_address][fa]" value="<?= htmlspecialchars(sv($S,'contact_address','fa')) ?>" dir="rtl"></div>
+      </div>
+    </div>
   </div>
+
+  <div class="settings-row">
+    <div class="settings-label"><strong>Working Hours (Weekdays)</strong><span>Mon–Fri or Sat–Thu</span></div>
+    <div class="settings-control">
+      <div class="bilingual-inputs">
+        <div class="form-group"><label>English</label><input type="text" name="settings[working_hours_wd][en]" value="<?= htmlspecialchars(sv($S,'working_hours_wd')) ?>"></div>
+        <div class="form-group"><label>فارسی</label><input type="text" name="settings[working_hours_wd][fa]" value="<?= htmlspecialchars(sv($S,'working_hours_wd','fa')) ?>" dir="rtl"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="settings-row">
+    <div class="settings-label"><strong>Working Hours (Weekend)</strong><span>Saturday hours or leave blank</span></div>
+    <div class="settings-control">
+      <div class="bilingual-inputs">
+        <div class="form-group"><label>English</label><input type="text" name="settings[working_hours_sat][en]" value="<?= htmlspecialchars(sv($S,'working_hours_sat')) ?>"></div>
+        <div class="form-group"><label>فارسی</label><input type="text" name="settings[working_hours_sat][fa]" value="<?= htmlspecialchars(sv($S,'working_hours_sat','fa')) ?>" dir="rtl"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     SECTION: SOCIAL MEDIA
+═══════════════════════════════════════════════════════ -->
+<div class="settings-section">
+  <div class="settings-section-title">📱 Social Media Links</div>
+  <?php
+  $socials = [
+    'social_facebook'  => ['Facebook',  'https://facebook.com/jahanpaiwand'],
+    'social_instagram' => ['Instagram', 'https://instagram.com/jahanpaiwand'],
+    'social_twitter'   => ['Twitter/X', 'https://twitter.com/jahanpaiwand'],
+    'social_linkedin'  => ['LinkedIn',  'https://linkedin.com/company/jahanpaiwand'],
+    'social_whatsapp'  => ['WhatsApp',  '+43123456789'],
+    'social_telegram'  => ['Telegram',  'https://t.me/jahanpaiwand'],
+  ];
+  foreach ($socials as $key => [$label, $placeholder]):
+  ?>
+  <div class="settings-row">
+    <div class="settings-label"><strong><?= $label ?></strong><span>Full URL or username</span></div>
+    <div class="settings-control">
+      <input type="text" name="settings[<?= $key ?>][en]" value="<?= htmlspecialchars(sv($S,$key)) ?>" placeholder="<?= htmlspecialchars($placeholder) ?>">
+    </div>
+  </div>
+  <?php endforeach; ?>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     SECTION: FOOTER
+═══════════════════════════════════════════════════════ -->
+<div class="settings-section">
+  <div class="settings-section-title">🦶 Footer Content</div>
+
+  <div class="settings-row">
+    <div class="settings-label"><strong>Footer Tagline</strong><span>Short description under footer logo</span></div>
+    <div class="settings-control">
+      <div class="bilingual-inputs">
+        <div class="form-group"><label>English</label><textarea name="settings[footer_tagline][en]"><?= htmlspecialchars(sv($S,'footer_tagline')) ?></textarea></div>
+        <div class="form-group"><label>فارسی</label><textarea name="settings[footer_tagline][fa]" dir="rtl"><?= htmlspecialchars(sv($S,'footer_tagline','fa')) ?></textarea></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="settings-row">
+    <div class="settings-label"><strong>Copyright Text</strong><span>Shown at bottom of footer</span></div>
+    <div class="settings-control">
+      <div class="bilingual-inputs">
+        <div class="form-group"><label>English</label><input type="text" name="settings[footer_copyright][en]" value="<?= htmlspecialchars(sv($S,'footer_copyright')) ?>"></div>
+        <div class="form-group"><label>فارسی</label><input type="text" name="settings[footer_copyright][fa]" value="<?= htmlspecialchars(sv($S,'footer_copyright','fa')) ?>" dir="rtl"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     SECTION: SEO
+═══════════════════════════════════════════════════════ -->
+<div class="settings-section">
+  <div class="settings-section-title">🔍 SEO & Open Graph</div>
+
+  <div class="settings-row">
+    <div class="settings-label"><strong>Meta Description</strong><span>Shown in Google search results (max 160 chars)</span></div>
+    <div class="settings-control">
+      <div class="bilingual-inputs">
+        <div class="form-group"><label>English</label><textarea name="settings[seo_description][en]"><?= htmlspecialchars(sv($S,'seo_description')) ?></textarea></div>
+        <div class="form-group"><label>فارسی</label><textarea name="settings[seo_description][fa]" dir="rtl"><?= htmlspecialchars(sv($S,'seo_description','fa')) ?></textarea></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="settings-row">
+    <div class="settings-label"><strong>Meta Keywords</strong><span>Comma-separated keywords</span></div>
+    <div class="settings-control">
+      <div class="bilingual-inputs">
+        <div class="form-group"><label>English</label><input type="text" name="settings[seo_keywords][en]" value="<?= htmlspecialchars(sv($S,'seo_keywords')) ?>"></div>
+        <div class="form-group"><label>فارسی</label><input type="text" name="settings[seo_keywords][fa]" value="<?= htmlspecialchars(sv($S,'seo_keywords','fa')) ?>" dir="rtl"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="settings-row">
+    <div class="settings-label">
+      <strong>Open Graph Image</strong>
+      <span>Image shown when sharing on social media</span>
+      <span style="display:block;margin-top:4px;color:var(--blue);font-weight:600;font-size:.8rem">📐 Recommended: 1200×630 px</span>
+    </div>
+    <div class="settings-control">
+      <?php $img = imgPreview($S, 'seo_og_image', $uploadDir, base_url('uploads/')); if ($img): ?>
+      <div class="current-image">
+        <img src="<?= htmlspecialchars($img) ?>" alt="OG Image" style="max-height:80px;border-radius:8px;object-fit:cover;width:160px">
+        <span class="current-label"><?= basename($img) ?></span>
+        <form method="POST" style="display:inline;margin:0">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="delete_logo">
+          <input type="hidden" name="logo_key" value="seo_og_image">
+          <button type="submit" class="btn-sm btn-delete" onclick="return confirm('Delete?')">Remove</button>
+        </form>
+      </div>
+      <?php endif; ?>
+      <input type="file" name="seo_og_image" accept="image/*" class="file-input">
+      <span class="file-hint">JPG or PNG, 1200×630 px. Max 2 MB.</span>
+    </div>
+  </div>
+</div>
+
+<!-- Save Button -->
+<div style="padding:0 0 48px;display:flex;align-items:center;gap:16px">
+  <button type="submit" class="btn-save" style="padding:14px 44px;font-size:1rem">
+    💾 Save All Settings
+  </button>
+  <a href="<?= base_url('index.php') ?>" target="_blank" class="btn-sm btn-edit">
+    🌐 Preview Site
+  </a>
+</div>
 
 </form>
 
-<style>
-.settings-section { background:#fff; border-radius:12px; box-shadow:0 2px 12px rgba(0,0,0,0.06); margin-bottom:24px; overflow:hidden; }
-.settings-section-title { padding:16px 24px; background:var(--midnight); color:#fff; font-weight:700; font-size:0.95rem; letter-spacing:0.3px; }
-.settings-row { display:grid; grid-template-columns:240px 1fr; gap:24px; padding:20px 24px; border-bottom:1px solid var(--chalk); align-items:start; }
-.settings-row:last-child { border-bottom:none; }
-.settings-label strong { display:block; color:var(--midnight); font-size:0.92rem; margin-bottom:4px; }
-.settings-label span { color:var(--grey); font-size:0.82rem; line-height:1.4; }
-.bilingual-inputs { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
-.bilingual-inputs .form-group { margin-bottom:0; }
-.bilingual-inputs textarea { min-height:80px; }
-.current-image { display:flex; align-items:center; gap:12px; margin-bottom:12px; padding:10px; background:var(--chalk); border-radius:8px; }
-.current-label { font-size:0.8rem; color:var(--grey); }
-.file-input { display:block; width:100%; padding:10px; border:2px dashed var(--chalk); border-radius:8px; font-size:0.9rem; cursor:pointer; background:#fafbff; transition:border-color 0.2s; }
-.file-input:hover { border-color:var(--blue); }
-.file-hint { display:block; font-size:0.78rem; color:var(--grey); margin-top:6px; }
-@media(max-width:768px) {
-  .settings-row { grid-template-columns:1fr; gap:12px; }
-  .bilingual-inputs { grid-template-columns:1fr; }
-}
-</style>
+<!-- Logo Sizes Quick Reference Card -->
+<div class="settings-section" style="margin-bottom:40px">
+  <div class="settings-section-title">📏 Logo Size Reference Guide</div>
+  <div style="padding:20px 24px">
+    <table style="width:100%;border-collapse:collapse;font-size:.875rem">
+      <thead>
+        <tr style="background:var(--bg)">
+          <th style="padding:10px 14px;text-align:left;color:var(--navy);font-weight:700;border-bottom:2px solid var(--border)">Logo Variant</th>
+          <th style="padding:10px 14px;text-align:left;color:var(--navy);font-weight:700;border-bottom:2px solid var(--border)">Where Used</th>
+          <th style="padding:10px 14px;text-align:left;color:var(--navy);font-weight:700;border-bottom:2px solid var(--border)">Recommended Size</th>
+          <th style="padding:10px 14px;text-align:left;color:var(--navy);font-weight:700;border-bottom:2px solid var(--border)">Formats</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td style="padding:10px 14px;border-bottom:1px solid var(--border)"><strong>Site Logo (Primary)</strong></td><td style="padding:10px 14px;border-bottom:1px solid var(--border)">Header, Admin login</td><td style="padding:10px 14px;border-bottom:1px solid var(--border);color:var(--blue);font-weight:600">220 × 60 px</td><td style="padding:10px 14px;border-bottom:1px solid var(--border)">SVG, PNG, WEBP</td></tr>
+        <tr style="background:var(--bg)"><td style="padding:10px 14px;border-bottom:1px solid var(--border)"><strong>White Logo</strong></td><td style="padding:10px 14px;border-bottom:1px solid var(--border)">Dark header/footer</td><td style="padding:10px 14px;border-bottom:1px solid var(--border);color:var(--blue);font-weight:600">220 × 60 px</td><td style="padding:10px 14px;border-bottom:1px solid var(--border)">SVG, PNG</td></tr>
+        <tr><td style="padding:10px 14px;border-bottom:1px solid var(--border)"><strong>Footer Logo</strong></td><td style="padding:10px 14px;border-bottom:1px solid var(--border)">Site footer</td><td style="padding:10px 14px;border-bottom:1px solid var(--border);color:var(--blue);font-weight:600">180 × 50 px</td><td style="padding:10px 14px;border-bottom:1px solid var(--border)">SVG, PNG</td></tr>
+        <tr style="background:var(--bg)"><td style="padding:10px 14px;border-bottom:1px solid var(--border)"><strong>Mobile Logo</strong></td><td style="padding:10px 14px;border-bottom:1px solid var(--border)">Mobile header</td><td style="padding:10px 14px;border-bottom:1px solid var(--border);color:var(--blue);font-weight:600">140 × 40 px</td><td style="padding:10px 14px;border-bottom:1px solid var(--border)">SVG, PNG</td></tr>
+        <tr><td style="padding:10px 14px;border-bottom:1px solid var(--border)"><strong>Admin Logo</strong></td><td style="padding:10px 14px;border-bottom:1px solid var(--border)">Admin sidebar</td><td style="padding:10px 14px;border-bottom:1px solid var(--border);color:var(--blue);font-weight:600">180 × 50 px</td><td style="padding:10px 14px;border-bottom:1px solid var(--border)">SVG, PNG</td></tr>
+        <tr style="background:var(--bg)"><td style="padding:10px 14px;border-bottom:1px solid var(--border)"><strong>Favicon</strong></td><td style="padding:10px 14px;border-bottom:1px solid var(--border)">Browser tab</td><td style="padding:10px 14px;border-bottom:1px solid var(--border);color:var(--blue);font-weight:600">512 × 512 px</td><td style="padding:10px 14px;border-bottom:1px solid var(--border)">PNG, ICO</td></tr>
+        <tr><td style="padding:10px 14px;border-bottom:1px solid var(--border)"><strong>Hero Background</strong></td><td style="padding:10px 14px;border-bottom:1px solid var(--border)">Homepage hero</td><td style="padding:10px 14px;border-bottom:1px solid var(--border);color:var(--blue);font-weight:600">1920 × 1080 px</td><td style="padding:10px 14px;border-bottom:1px solid var(--border)">JPG, WEBP</td></tr>
+        <tr style="background:var(--bg)"><td style="padding:10px 14px"><strong>OG / Share Image</strong></td><td style="padding:10px 14px">Social media share</td><td style="padding:10px 14px;color:var(--blue);font-weight:600">1200 × 630 px</td><td style="padding:10px 14px">JPG, PNG</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
 
 <?php include 'includes/admin_footer.php'; ?>

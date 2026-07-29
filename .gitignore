@@ -1,0 +1,41 @@
+# ============================================================
+# JahanPaiwand (جهان پیوند) — .gitignore
+# ============================================================
+
+# Environment file with credentials
+.env
+
+# Storage directories
+/storage/logs/*
+/storage/backups/*
+!storage/logs/.gitkeep
+!storage/backups/.gitkeep
+
+# Uploaded files (keep .gitkeep and index.php)
+/uploads/*.jpg
+/uploads/*.jpeg
+/uploads/*.png
+/uploads/*.gif
+/uploads/*.webp
+/uploads/*.svg
+!uploads/.gitkeep
+!uploads/index.php
+
+# IDE and OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Log files
+*.log
+
+# Composer (if used in future)
+/vendor/
+
+# Node (if used in future)
+/node_modules/

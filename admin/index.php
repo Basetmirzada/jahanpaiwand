@@ -22,7 +22,7 @@ include 'includes/admin_header.php';
 <div class="table-wrap">
   <div class="table-header">
     <h3>Recent Contact Submissions</h3>
-    <a href="/raham/admin/contacts.php" class="btn-add">View All</a>
+    <a href="<?= base_url('admin/contacts.php') ?>" class="btn-add">View All</a>
   </div>
   <table>
     <thead><tr><th>Name</th><th>Email</th><th>Country</th><th>Date</th><th>Status</th></tr></thead>

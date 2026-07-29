@@ -1,0 +1,13 @@
+# ============================================================
+# JahanPaiwand (جهان پیوند) — robots.txt
+# ============================================================
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /includes/
+Disallow: /config/
+Disallow: /database/
+Disallow: /storage/
+Disallow: /uploads/index.php
+
+Sitemap: https://jahanpaiwand.com/sitemap.xml

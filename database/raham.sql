@@ -73,10 +73,10 @@ CREATE TABLE IF NOT EXISTS settings (
   value_fa    TEXT
 );
 
--- ── Default admin: admin@jahanpaiwand.com / admin123
-DELETE FROM admin_users WHERE username IN ('admin@nova.af','admin@jahanpaiwand.com','admin');
+-- ── Default admin: baset / password
+DELETE FROM admin_users WHERE username IN ('admin@nova.af','admin@jahanpaiwand.com','admin','baset');
 INSERT INTO admin_users (username, password) VALUES
-  ('admin@jahanpaiwand.com', '$2y$10$gUNkEjUUmAojb.D5m99FEeT4o0KeTTU4b6Azs5X1pxo8Ajjy6Of/i');
+  ('baset', '$2y$10$vpbPDmVyNdmA1DGTmQW0g.8odmAw4qzkpcla2GzM8LiaM6ejtHOBW');
 
 -- ── Sample services
 INSERT INTO services (icon,title_en,title_fa,description_en,description_fa) VALUES
@@ -98,16 +98,46 @@ INSERT INTO news (title_en,title_fa,summary_en,summary_fa,body_en,body_fa,catego
 
 -- ── Settings (JahanPaiwand branding)
 INSERT INTO settings (setting_key,value_en,value_fa) VALUES
-('site_title',     'JahanPaiwand Immigration',       'جهان پیوند مهاجرت'),
-('site_logo',      '',                                ''),
-('hero_title',     'Your Journey Starts Here',        'سفر شما اینجا شروع می‌شود'),
-('hero_subtitle',  'Professional immigration consulting for a better future.',
-                   'مشاوره حرفه‌ای مهاجرت برای آینده‌ای بهتر.'),
-('hero_bg',        '',                                ''),
-('about_mission',  'Our mission is to make immigration simple, transparent, and successful for every client.',
-                   'ماموریت ما ساده، شفاف و موفق کردن فرآیند مهاجرت برای هر مشتری است.'),
-('about_image',    '',                                ''),
-('contact_email',  'info@jahanpaiwand.com',           'info@jahanpaiwand.com'),
-('contact_phone',  '+43 123 456 789',                 '+43 123 456 789'),
-('contact_address','Vienna, Austria',                 'وین، اتریش')
+-- Branding & Logos
+('site_title',        'JahanPaiwand Immigration',       'جهان پیوند مهاجرت'),
+('site_logo',         '',                                ''),
+('logo_white',        '',                                ''),
+('logo_footer',       '',                                ''),
+('logo_mobile',       '',                                ''),
+('logo_admin',        '',                                ''),
+('favicon',           '',                                ''),
+-- Hero Section
+('hero_title',        'Your Journey Starts Here',        'سفر شما اینجا شروع می‌شود'),
+('hero_subtitle',     'Professional immigration consulting for a better future.',
+                      'مشاوره حرفه‌ای مهاجرت برای آینده‌ای بهتر.'),
+('hero_bg',           '',                                ''),
+('hero_image',        '',                                ''),
+-- About Section
+('about_mission',     'Our mission is to make immigration simple, transparent, and successful for every client.',
+                      'ماموریت ما ساده، شفاف و موفق کردن فرآیند مهاجرت برای هر مشتری است.'),
+('about_image',       '',                                ''),
+-- Contact Information
+('contact_email',     'info@jahanpaiwand.com',           'info@jahanpaiwand.com'),
+('contact_phone',     '+43 123 456 789',                 '+43 123 456 789'),
+('contact_address',   'Vienna, Austria',                 'وین، اتریش'),
+('working_hours_wd',  'Mon – Fri: 8:00 AM – 6:00 PM',   'شنبه تا پنجشنبه: ۸ صبح – ۶ عصر'),
+('working_hours_sat', 'Saturday: 9:00 AM – 1:00 PM',    'جمعه: ۹ صبح – ۱ ظهر'),
+-- Footer
+('footer_tagline',    'Professional immigration and visa consulting for a better future.',
+                      'مشاوره حرفه‌ای مهاجرت و ویزا برای آینده‌ای بهتر.'),
+('footer_copyright',  'JahanPaiwand Immigration — All rights reserved',
+                      'جهان پیوند مهاجرت — تمام حقوق محفوظ است'),
+-- Social Media
+('social_facebook',   '',                                ''),
+('social_instagram',  '',                                ''),
+('social_twitter',    '',                                ''),
+('social_linkedin',   '',                                ''),
+('social_whatsapp',   '',                                ''),
+('social_telegram',   '',                                ''),
+-- SEO
+('seo_description',   'Professional immigration and visa consulting services. Study visa, work permit, residency — JahanPaiwand.',
+                      'خدمات حرفه‌ای مشاوره مهاجرت و ویزا. ویزای تحصیلی، مجوز کار، اقامت — جهان پیوند.'),
+('seo_keywords',      'immigration consulting, visa, Austria, Germany, work permit, residency',
+                      'مشاوره مهاجرت، ویزا، اتریش، آلمان، مجوز کار، اقامت'),
+('seo_og_image',      '',                                '')
 ON DUPLICATE KEY UPDATE value_en=VALUES(value_en), value_fa=VALUES(value_fa);

@@ -4,6 +4,9 @@ require_once '../includes/db.php';
 require_once 'includes/auth.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // CSRF protection
+    csrf_verify();
+
     $action = $_POST['action'] ?? '';
     if ($action === 'save') {
         $id = intval($_POST['id'] ?? 0);
@@ -39,6 +42,7 @@ include 'includes/admin_header.php';
 <div class="admin-form" style="margin-bottom:32px">
   <h3><?= $edit ? 'Edit Country' : 'Add Country' ?></h3>
   <form method="POST">
+    <?= csrf_field() ?>
     <input type="hidden" name="action" value="save">
     <input type="hidden" name="id" value="<?= $edit['id'] ?? 0 ?>">
     <div class="form-row">
@@ -74,6 +78,7 @@ include 'includes/admin_header.php';
         <td>
           <a href="?edit=<?= $c['id'] ?>" class="btn-sm btn-edit">Edit</a>
           <form method="POST" style="display:inline">
+            <?= csrf_field() ?>
             <input type="hidden" name="action" value="delete">
             <input type="hidden" name="id" value="<?= $c['id'] ?>">
             <button type="submit" class="btn-sm btn-delete confirm-delete">Delete</button>

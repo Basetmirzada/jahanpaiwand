@@ -1,15 +1,21 @@
 <?php
 /* ============================================================
    JahanPaiwand (جهان پیوند) — Database Connection
-   Edit credentials below to match your environment.
+   Now uses environment variables via .env file.
    ============================================================ */
-define('DB_HOST', 'localhost');
-define('DB_USER', 'root');
-define('DB_PASS', '');
-define('DB_NAME', 'raham_db');
+
+// Load environment
+require_once __DIR__ . '/../config/security.php';
+$env = load_environment();
+
+// Secure session initialization
+secure_session_init();
+
+// Send security headers on every page
+send_security_headers();
 
 /**
- * Auto-detect base URL — works on XAMPP, Laragon, any subfolder.
+ * Auto-detect base URL — works on any environment.
  * Strips /admin and /includes from the path automatically.
  */
 function base_url($path = '') {
@@ -32,12 +38,19 @@ function asset($path) {
     return base_url('assets/' . ltrim($path, '/'));
 }
 
+/* ── Database Configuration from Environment ── */
+$dbHost = $env['DB_HOST'] ?? 'localhost';
+$dbPort = $env['DB_PORT'] ?? '3306';
+$dbName = $env['DB_NAME'] ?? 'raham_db';
+$dbUser = $env['DB_USER'] ?? 'root';
+$dbPass = $env['DB_PASS'] ?? '';
+
 /* ── PDO Connection ── */
 try {
     $pdo = new PDO(
-        'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4',
-        DB_USER,
-        DB_PASS,
+        'mysql:host=' . $dbHost . ';port=' . $dbPort . ';dbname=' . $dbName . ';charset=utf8mb4',
+        $dbUser,
+        $dbPass,
         [
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
@@ -45,9 +58,21 @@ try {
         ]
     );
 } catch (PDOException $e) {
+    // In production, log error and show generic message
+    if (($env['APP_ENV'] ?? 'production') === 'development') {
+        die('<div style="font-family:system-ui,sans-serif;padding:48px;background:#fff0f1;color:#991b1b;border-radius:12px;margin:48px auto;max-width:600px;border-left:5px solid #BD031A">
+            <h2 style="margin-bottom:12px">&#9888; Database Connection Error</h2>
+            <p>Could not connect to MySQL. Check your database credentials in the <code>.env</code> file and ensure the database exists.</p>
+            <p style="margin-top:12px;font-size:.85rem;opacity:.7">' . htmlspecialchars($e->getMessage()) . '</p>
+        </div>');
+    }
+    // Production: log to file, show generic message
+    $logDir = __DIR__ . '/../storage/logs';
+    if (!is_dir($logDir)) { mkdir($logDir, 0755, true); }
+    error_log(date('Y-m-d H:i:s') . ' DB ERROR: ' . $e->getMessage() . PHP_EOL, 3, $logDir . '/error.log');
+    http_response_code(500);
     die('<div style="font-family:system-ui,sans-serif;padding:48px;background:#fff0f1;color:#991b1b;border-radius:12px;margin:48px auto;max-width:600px;border-left:5px solid #BD031A">
-        <h2 style="margin-bottom:12px">&#9888; Database Connection Error</h2>
-        <p>Could not connect to MySQL. Check your credentials in <code>includes/db.php</code> and ensure the database <strong>' . DB_NAME . '</strong> exists.</p>
-        <p style="margin-top:12px;font-size:.85rem;opacity:.7">' . htmlspecialchars($e->getMessage()) . '</p>
+        <h2 style="margin-bottom:12px">&#9888; Connection Error</h2>
+        <p>The website is temporarily unavailable. Please try again later.</p>
     </div>');
 }
