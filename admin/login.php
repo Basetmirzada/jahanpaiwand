@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once '../includes/db.php';
 
 // Already logged in → go to dashboard
@@ -10,13 +9,18 @@ if (!empty($_SESSION['admin_id'])) {
 
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // CSRF Protection
     csrf_verify();
 
-    // Rate limiting: max 5 attempts per 5 minutes
-    if (!rate_limit_check('login', 5, 300)) {
-        $wait = 300;
-        $error = 'Too many login attempts. Please try again in ' . ceil(rate_limit_remaining('login', 5, 300) * 60) . ' seconds.';
+    $maxAttempts = (int)($env['RATE_LIMIT_LOGIN'] ?? 5);
+    $window = (int)($env['RATE_LIMIT_WINDOW'] ?? 300);
+    $lockoutKey = '_lockout_login_' . md5(get_client_ip());
+
+    if (!empty($_SESSION[$lockoutKey]) && $_SESSION[$lockoutKey] > time()) {
+        $remaining = max(1, (int)ceil(($_SESSION[$lockoutKey] - time()) / 60));
+        $error = 'Too many login attempts. Please try again in ' . $remaining . ' minute(s).';
+    } elseif (!rate_limit_check('login', $maxAttempts, $window)) {
+        $_SESSION[$lockoutKey] = time() + $window;
+        $error = 'Too many login attempts. Please try again in a few minutes.';
     } else {
         $username = trim($_POST['username'] ?? '');
         $password = trim($_POST['password'] ?? '');
@@ -26,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute([$username]);
             $user = $stmt->fetch();
             if ($user && password_verify($password, $user['password'])) {
-                // Regenerate session to prevent fixation
+                unset($_SESSION[$lockoutKey]);
                 session_regenerate_id(true);
                 $_SESSION['admin_id']   = $user['id'];
                 $_SESSION['admin_user'] = $user['username'];
@@ -35,7 +39,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
         }
-        // Intentionally vague — don't reveal which field was wrong
         $error = 'Invalid username or password.';
     }
 }

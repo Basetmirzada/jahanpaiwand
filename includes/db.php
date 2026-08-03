@@ -4,9 +4,11 @@
    Now uses environment variables via .env file.
    ============================================================ */
 
-// Load environment
+// Load environment and production helpers
 require_once __DIR__ . '/../config/security.php';
 $env = load_environment();
+$GLOBALS['env'] = $env;
+register_production_handlers();
 
 // Secure session initialization
 secure_session_init();

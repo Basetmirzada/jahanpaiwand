@@ -8,6 +8,74 @@
 
 declare(strict_types=1);
 
+/**
+ * Write a production-safe log entry to storage/logs/error.log.
+ */
+function app_log(string $message, string $level = 'error'): void {
+    $logDir = dirname(__DIR__) . '/storage/logs';
+    if (!is_dir($logDir)) {
+        @mkdir($logDir, 0755, true);
+    }
+    $line = sprintf('[%s] [%s] %s', date('Y-m-d H:i:s'), strtoupper($level), $message) . PHP_EOL;
+    @error_log($line, 3, $logDir . '/error.log');
+}
+
+/**
+ * Register production-safe error and exception handlers.
+ */
+function register_production_handlers(): void {
+    static $registered = false;
+    if ($registered) {
+        return;
+    }
+    $registered = true;
+
+    set_exception_handler(function (Throwable $e): void {
+        app_log($e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+        if (!headers_sent()) {
+            http_response_code(500);
+        }
+        $env = $GLOBALS['env'] ?? [];
+        if (($env['APP_ENV'] ?? 'production') === 'development') {
+            echo '<pre style="font-family:system-ui;padding:24px">Unhandled exception: ' . htmlspecialchars($e->getMessage()) . '</pre>';
+        } else {
+            echo '<div style="font-family:system-ui,sans-serif;padding:48px;background:#fff0f1;color:#991b1b;border-radius:12px;margin:48px auto;max-width:600px;border-left:5px solid #BD031A"><h2 style="margin-bottom:12px">⚠️ Service Unavailable</h2><p>The website is temporarily unavailable. Please try again later.</p></div>';
+        }
+        exit;
+    });
+
+    set_error_handler(function (int $severity, string $message, string $file, int $line): bool {
+        if (!(error_reporting() & $severity)) {
+            return true;
+        }
+        app_log(sprintf('%s in %s:%d', $message, $file, $line), 'warning');
+        return true;
+    });
+
+    ini_set('display_errors', '0');
+    ini_set('log_errors', '1');
+    ini_set('error_log', dirname(__DIR__) . '/storage/logs/error.log');
+}
+
+/**
+ * Get the client's IP address safely.
+ */
+function get_client_ip(): string {
+    $keys = ['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'HTTP_X_FORWARDED', 'HTTP_FORWARDED_FOR', 'REMOTE_ADDR'];
+    foreach ($keys as $key) {
+        if (!empty($_SERVER[$key])) {
+            $ip = trim((string)$_SERVER[$key]);
+            if (str_contains($ip, ',')) {
+                $ip = trim(explode(',', $ip)[0]);
+            }
+            if (filter_var($ip, FILTER_VALIDATE_IP)) {
+                return $ip;
+            }
+        }
+    }
+    return 'unknown';
+}
+
 // ──────────────────────────────────────────────────────────
 // CSRF PROTECTION
 // ──────────────────────────────────────────────────────────
@@ -119,7 +187,7 @@ function rate_limit_remaining(string $action, int $max = 5, int $window = 300): 
 function sanitize_input(string $input, int $maxLength = 1000): string {
     $input = trim($input);
     $input = strip_tags($input);
-    $input = htmlspecialchars($input, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $input = preg_replace('/\s+/u', ' ', $input) ?? $input;
     return mb_substr($input, 0, $maxLength);
 }
 
@@ -168,27 +236,25 @@ function secure_session_init(): void {
     if (session_status() === PHP_SESSION_ACTIVE) {
         return;
     }
-    
-    // Use secure session cookie settings
+
+    $env = $GLOBALS['env'] ?? load_environment();
+    $secureCookie = filter_var($env['SESSION_SECURE_COOKIE'] ?? (($env['APP_ENV'] ?? 'production') === 'production' ? 'true' : 'false'), FILTER_VALIDATE_BOOL);
+    $sameSite = $env['SESSION_SAMESITE'] ?? 'Lax';
+    $lifetime = (int)($env['SESSION_LIFETIME'] ?? 7200);
+
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
     ini_set('session.cookie_httponly', '1');
-    ini_set('session.cookie_samesite', 'Lax');
+    ini_set('session.cookie_samesite', $sameSite);
     ini_set('session.use_trans_sid', '0');
-    ini_set('session.entropy_file', '/dev/urandom');
     ini_set('session.hash_function', 'sha256');
     ini_set('session.sid_length', '48');
     ini_set('session.sid_bits_per_character', '6');
-    
-    // Set secure cookie if HTTPS
-    if (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
-        ini_set('session.cookie_secure', '1');
-    }
-    
-    // Set cookie lifetime (default 2 hours)
-    $lifetime = (int)($GLOBALS['env']['SESSION_LIFETIME'] ?? 7200);
+    ini_set('session.cookie_secure', $secureCookie ? '1' : '0');
     ini_set('session.gc_maxlifetime', (string)$lifetime);
     ini_set('session.cookie_lifetime', (string)$lifetime);
+
+    session_start();
 }
 
 /**
@@ -259,8 +325,11 @@ function secure_upload(array $file, string $prefix, string $uploadDir) {
     if (empty($file['name'])) {
         return '';
     }
-    
-    // Validate upload error code
+
+    if (!isset($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
+        return ['error' => 'Invalid upload.'];
+    }
+
     if ($file['error'] !== UPLOAD_ERR_OK) {
         $errors = [
             UPLOAD_ERR_INI_SIZE   => 'File exceeds server size limit.',
@@ -272,60 +341,56 @@ function secure_upload(array $file, string $prefix, string $uploadDir) {
         ];
         return ['error' => $errors[$file['error']] ?? 'Unknown upload error.'];
     }
-    
-    // Validate MIME type
+
+    if (!is_readable($file['tmp_name'])) {
+        return ['error' => 'Uploaded file is not readable.'];
+    }
+
     $finfo = finfo_open(FILEINFO_MIME_TYPE);
     $mime = finfo_file($finfo, $file['tmp_name']);
     finfo_close($finfo);
-    
+
     if (!array_key_exists($mime, ALLOWED_IMAGE_TYPES)) {
         return ['error' => 'Invalid file type. Allowed: JPG, PNG, GIF, WEBP, SVG.'];
     }
-    
-    // Validate file extension matches MIME
+
     $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
     $expectedExt = ALLOWED_IMAGE_TYPES[$mime];
     if ($ext !== $expectedExt && $mime !== 'image/svg+xml') {
-        // Allow mismatch for SVG since extension varies
         if (!in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'], true)) {
             return ['error' => 'File extension does not match file type.'];
         }
     }
-    
-    // Validate file size
+
     if ($file['size'] > MAX_UPLOAD_SIZE) {
         return ['error' => 'File too large (max 5 MB).'];
     }
-    
-    // Validate image size/reality (skip SVG)
+
     if ($mime !== 'image/svg+xml') {
         $imgInfo = getimagesize($file['tmp_name']);
         if ($imgInfo === false) {
             return ['error' => 'File is not a valid image.'];
         }
     }
-    
-    // Generate secure random filename
+
     $ext = $expectedExt;
     if ($mime === 'image/svg+xml') {
         $ext = $ext ?: 'svg';
     }
     if ($mime === 'image/jpeg') {
-        $ext = 'jpg'; // normalize
+        $ext = 'jpg';
     }
     $filename = $prefix . '_' . time() . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
-    
-    // Ensure upload directory exists
+
     if (!is_dir($uploadDir)) {
         mkdir($uploadDir, 0755, true);
     }
-    
-    // Move file
+
     $destPath = rtrim($uploadDir, '/\\') . DIRECTORY_SEPARATOR . $filename;
     if (!move_uploaded_file($file['tmp_name'], $destPath)) {
         return ['error' => 'Upload failed. Check folder permissions.'];
     }
-    
+
     return $filename;
 }
 
@@ -350,27 +415,18 @@ function secure_delete_upload(?string $filename, string $uploadDir): void {
  * Send standard security headers.
  */
 function send_security_headers(): void {
-    // Prevent MIME-type sniffing
-    header('X-Content-Type-Options: nosniff');
-    
-    // Prevent clickjacking
-    header('X-Frame-Options: SAMEORIGIN');
-    
-    // Enable XSS filter in older browsers
-    header('X-XSS-Protection: 1; mode=block');
-    
-    // Referrer policy
-    header('Referrer-Policy: strict-origin-when-cross-origin');
-    
-    // Permissions policy
-    header('Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=(), usb=(), magnetometer=(), accelerometer=()');
-    
-    // Content Security Policy
-    header("Content-Security-Policy: default-src 'self'; script-src 'self' https://fonts.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'self'; form-action 'self'");
-    
-    // Strict Transport Security (only on HTTPS)
-    if (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
-        header('Strict-Transport-Security: max-age=31536000; includeSubDomains; preload');
+    if (!headers_sent()) {
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: SAMEORIGIN');
+        header('X-XSS-Protection: 1; mode=block');
+        header('Referrer-Policy: strict-origin-when-cross-origin');
+        header('Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=(), usb=(), magnetometer=(), accelerometer=()');
+        header("Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline' https://fonts.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests");
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
+        if (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+            header('Strict-Transport-Security: max-age=31536000; includeSubDomains; preload');
+        }
     }
 }
 
@@ -405,20 +461,17 @@ function safe_redirect(string $url, ?string $flashMessage = null): never {
 /**
  * Load environment variables from .env file.
  */
-function load_environment(string $path = null): array {
+function load_environment(?string $path = null): array {
     $env = [];
-    
-    // Default path
+
     if ($path === null) {
         $path = dirname(__DIR__) . '/.env';
     }
-    
-    // Try loading from .env
+
     if (file_exists($path)) {
         $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
         foreach ($lines as $line) {
             $line = trim($line);
-            // Skip comments
             if ($line === '' || str_starts_with($line, '#')) {
                 continue;
             }
@@ -426,7 +479,6 @@ function load_environment(string $path = null): array {
                 [$key, $value] = explode('=', $line, 2);
                 $key = trim($key);
                 $value = trim($value);
-                // Remove surrounding quotes
                 if ((str_starts_with($value, '"') && str_ends_with($value, '"')) ||
                     (str_starts_with($value, "'") && str_ends_with($value, "'"))) {
                     $value = substr($value, 1, -1);
@@ -435,16 +487,19 @@ function load_environment(string $path = null): array {
             }
         }
     }
-    
-    // Override with actual environment variables
-    // On production, use real env vars instead of .env file
+
     foreach ($env as $key => $value) {
         $realValue = getenv($key);
         if ($realValue !== false) {
             $env[$key] = $realValue;
         }
     }
-    
+
+    foreach ($_ENV as $key => $value) {
+        $env[$key] = (string)$value;
+    }
+
+    $GLOBALS['env'] = $env;
     return $env;
 }
 
