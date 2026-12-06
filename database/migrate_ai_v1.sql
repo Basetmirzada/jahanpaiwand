@@ -1,6 +1,6 @@
 -- Jahan Paiwand AI consultant — additive migration
 -- No existing tables or records are modified.
-USE raham_db;
+-- Select the target database in your SQL client before running this migration.
 
 CREATE TABLE IF NOT EXISTS ai_sources (
   id INT AUTO_INCREMENT PRIMARY KEY,
