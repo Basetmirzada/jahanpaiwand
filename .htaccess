@@ -7,6 +7,7 @@
   RewriteEngine On
   Options -Indexes
   DirectoryIndex index.php
+  ErrorDocument 404 /404.php
 
   RewriteRule ^health/?$ health.php [L,QSA]
 
@@ -19,6 +20,9 @@
   RewriteRule ^news$ news.php [L,QSA]
   RewriteRule ^about$ about.php [L,QSA]
   RewriteRule ^contact$ contact.php [L,QSA]
+  RewriteRule ^privacy$ privacy.php [L,QSA]
+  RewriteRule ^terms$ terms.php [L,QSA]
+  RewriteRule ^sitemap\.xml$ sitemap.php [L,QSA]
   # /admin → /admin/index.php
   RewriteRule ^admin$ admin/index.php [L,QSA]
   RewriteRule ^admin/login$ admin/login.php [L,QSA]

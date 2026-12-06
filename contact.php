@@ -32,6 +32,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $success = $lang === 'fa'
                 ? 'پیام شما با موفقیت ارسال شد. به زودی با شما تماس می‌گیریم.'
                 : 'Your message was sent successfully. We will contact you soon.';
+        } elseif (($name && $email && $message) && (($_POST['consent'] ?? '') !== '1')) {
+            $error = $lang === 'fa'
+                ? 'لطفاً رضایت خود را برای استفاده از اطلاعات تماس تأیید کنید.'
+                : 'Please confirm consent before submitting your contact details.';
         } elseif ($name && $email && $message) {
             if (validate_email($email)) {
                 // Validate message length
@@ -158,6 +162,14 @@ include 'includes/header.php';
             <textarea id="cf_message" name="message" required
                       maxlength="5000"
                       placeholder="<?= $lang==='fa' ? 'چگونه می‌توانیم کمک کنیم؟' : 'How can we help you?' ?>"><?= htmlspecialchars($message ?? '') ?></textarea>
+          </div>
+          <div class="form-group">
+            <label style="display:flex;align-items:flex-start;gap:10px;font-weight:600">
+              <input type="checkbox" name="consent" value="1" required style="width:auto;margin-top:.35rem">
+              <span><?= $lang==='fa'
+                ? 'رضایت می‌دهم که جهان پیوند از اطلاعات تماس و پیام این فرم برای پاسخ‌گویی استفاده کند.'
+                : 'I consent to JahanPaiwand using these contact details and message to respond to my request.' ?></span>
+            </label>
           </div>
           <button type="submit" class="btn btn-danger w-full">
             <?= $lang==='fa' ? '📨 ارسال پیام' : '📨 Send Message' ?>

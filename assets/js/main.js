@@ -383,3 +383,128 @@ const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     });
   });
 })();
+
+/* ─────────────────────────────────────────────────────────
+   17. AI CONSULTANT CHAT
+───────────────────────────────────────────────────────── */
+(function () {
+  const chat = document.getElementById('aiChat');
+  if (!chat) return;
+
+  const launcher = document.getElementById('aiChatLauncher');
+  const panel = document.getElementById('aiChatPanel');
+  const close = document.getElementById('aiChatClose');
+  const form = document.getElementById('aiChatForm');
+  const input = document.getElementById('aiChatInput');
+  const messages = document.getElementById('aiChatMessages');
+  const clear = document.getElementById('aiChatClear');
+  const csrf = chat.querySelector('input[name="_csrf_token"]');
+  const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+  const rtl = document.documentElement.dir === 'rtl';
+
+  function setOpen(open) {
+    panel.hidden = !open;
+    launcher.setAttribute('aria-expanded', String(open));
+    if (open) setTimeout(function () { input.focus(); }, 50);
+  }
+
+  launcher.addEventListener('click', function () { setOpen(panel.hidden); });
+  close.addEventListener('click', function () { setOpen(false); launcher.focus(); });
+
+  function addMessage(text, role) {
+    const node = document.createElement('div');
+    node.className = 'ai-message ai-message-' + role;
+    node.textContent = text;
+    messages.insertBefore(node, messages.querySelector('.ai-suggestions'));
+    messages.scrollTop = messages.scrollHeight;
+    return node;
+  }
+
+  chat.querySelectorAll('[data-question]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      input.value = button.dataset.question;
+      form.requestSubmit();
+    });
+  });
+
+  form.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    const message = input.value.trim();
+    if (!message) return;
+
+    addMessage(message, 'user');
+    input.value = '';
+    input.style.height = '44px';
+
+    const loading = addMessage(rtl ? 'در حال بررسی...' : 'Checking...', 'assistant');
+    loading.classList.add('ai-chat-loading');
+    const send = document.getElementById('aiChatSend');
+    send.disabled = true;
+
+    const body = new URLSearchParams();
+    body.set('action', 'chat');
+    body.set('message', message);
+    body.set('_csrf_token', csrf ? csrf.value : (csrfMeta ? csrfMeta.content : ''));
+
+    try {
+      const response = await fetch(chat.dataset.endpoint, { method: 'POST', body: body });
+      const data = await response.json();
+      loading.remove();
+      if (data.ok) {
+        const answer = addMessage(data.answer, 'assistant');
+        if (Array.isArray(data.sources) && data.sources.length) {
+          const sourceBox = document.createElement('div');
+          sourceBox.className = 'ai-suggestions ai-sources';
+          data.sources.forEach(function (source) {
+            const link = document.createElement('a');
+            link.className = 'ai-source-link';
+            link.href = source.url;
+            link.textContent = source.title;
+            sourceBox.appendChild(link);
+          });
+          messages.insertBefore(sourceBox, messages.querySelector('.ai-suggestions'));
+        }
+      } else {
+        const errorNode = addMessage(data.message || (rtl ? 'پاسخ دریافت نشد.' : 'No response was received.'), 'assistant');
+        if (data.handoff_url) {
+          const handoff = document.createElement('a');
+          handoff.href = data.handoff_url;
+          handoff.textContent = rtl ? 'ارتباط با مشاور انسانی' : 'Contact a human consultant';
+          handoff.style.display = 'block';
+          handoff.style.marginTop = '8px';
+          handoff.style.fontWeight = '800';
+          errorNode.appendChild(handoff);
+        }
+      }
+    } catch (error) {
+      loading.remove();
+      addMessage(rtl
+        ? 'ارتباط برقرار نشد. لطفاً دوباره تلاش کنید یا با مشاور انسانی تماس بگیرید.'
+        : 'Connection failed. Please try again or contact a human consultant.', 'assistant');
+    } finally {
+      send.disabled = false;
+      messages.scrollTop = messages.scrollHeight;
+    }
+  });
+
+  input.addEventListener('input', function () {
+    input.style.height = '44px';
+    input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+  });
+
+  clear.addEventListener('click', function () {
+    const formData = new URLSearchParams();
+    formData.set('action', 'clear');
+    formData.set('_csrf_token', csrf ? csrf.value : (csrfMeta ? csrfMeta.content : ''));
+    fetch(chat.dataset.endpoint, { method: 'POST', body: formData }).catch(function () {});
+    messages.querySelectorAll('.ai-message').forEach(function (node) { node.remove(); });
+    messages.querySelectorAll('.ai-sources').forEach(function (node) { node.remove(); });
+    const welcome = document.createElement('div');
+    welcome.className = 'ai-message ai-message-assistant';
+    welcome.textContent = rtl
+      ? 'گفتگوی تازه شروع شد. لطفاً سوال خود را بنویسید.'
+      : 'A new conversation has started. Please write your question.';
+    const suggestions = messages.querySelector('.ai-suggestions');
+    messages.insertBefore(welcome, suggestions);
+  });
+})();

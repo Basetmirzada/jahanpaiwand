@@ -8,6 +8,9 @@ $latestNews = $pdo->query("SELECT * FROM news WHERE active=1 ORDER BY created_at
 
 $heroBg    = setting('hero_bg')    ? base_url('uploads/' . setting('hero_bg'))    : '';
 $heroImage = setting('hero_image') ? base_url('uploads/' . setting('hero_image')) : '';
+$heroImageMobile = setting('hero_image_mobile') ? base_url('uploads/' . setting('hero_image_mobile')) : '';
+$heroImageAlt = setting('hero_image_alt');
+$heroTitle = setting('hero_title');
 
 include 'includes/header.php';
 ?>
@@ -61,16 +64,6 @@ include 'includes/header.php';
             d="M -80,480 C 200,380 360,200 580,240 C 800,280 900,160 1060,140 C 1220,120 1340,180 1520,120"
             fill="none" stroke="transparent" stroke-width="1"/>
 
-      <!-- Destination markers -->
-      <circle class="flight-dot" cx="580" cy="240" r="4"><title>Vienna</title></circle>
-      <circle class="flight-dot" cx="1060" cy="140" r="4" style="animation-delay:.6s"><title>Berlin</title></circle>
-      <circle class="flight-dot" cx="1340" cy="180" r="4" style="animation-delay:1.2s"><title>Istanbul</title></circle>
-
-      <!-- Destination labels -->
-      <text class="flight-dot-label" x="588" y="232">Vienna</text>
-      <text class="flight-dot-label" x="1068" y="132">Berlin</text>
-      <text class="flight-dot-label" x="1270" y="172">Istanbul</text>
-
       <!-- ✈ SVG Airplane — minimal vector -->
       <g id="svgAirplane" transform="translate(0,0)">
         <!-- Fuselage -->
@@ -106,7 +99,9 @@ include 'includes/header.php';
       <?= $lang==='fa' ? 'مشاوره مهاجرتی حرفه‌ای' : 'Professional Immigration Consulting' ?>
     </div>
     <h1>
-      <?php if ($lang==='fa'): ?>
+      <?php if ($heroTitle): ?>
+        <?= htmlspecialchars($heroTitle) ?>
+      <?php elseif ($lang==='fa'): ?>
         سفر شما به <span class="highlight">آینده‌ای بهتر</span> اینجا شروع می‌شود
       <?php else: ?>
         Your Journey to a <span class="highlight">Better Future</span> Starts Here
@@ -121,26 +116,45 @@ include 'includes/header.php';
         <?= $lang==='fa' ? 'خدمات ما' : 'Our Services' ?>
       </a>
     </div>
-    <!-- Animated stat counters -->
+    <!-- Transparent service principles; numbers are shown only when verified -->
     <div class="hero-stats" role="list">
       <div class="stat" role="listitem">
-        <div class="stat-num" data-target="500" data-suffix="+" aria-label="500+ happy clients">0</div>
-        <div class="stat-label"><?= $lang==='fa' ? 'مشتری موفق' : 'Happy Clients' ?></div>
+        <div class="stat-num" aria-hidden="true">✦</div>
+        <div class="stat-label"><?= $lang==='fa' ? 'راهنمایی قابل بررسی' : 'Reviewable guidance' ?></div>
       </div>
       <div class="stat" role="listitem">
-        <div class="stat-num" data-target="15" data-suffix="+" aria-label="15+ years">0</div>
-        <div class="stat-label"><?= $lang==='fa' ? 'سال تجربه' : 'Years Experience' ?></div>
+        <div class="stat-num" aria-hidden="true">RTL</div>
+        <div class="stat-label"><?= $lang==='fa' ? 'فارسی و دری' : 'Persian and Dari' ?></div>
       </div>
       <div class="stat" role="listitem">
-        <div class="stat-num" data-target="20" data-suffix="+" aria-label="20+ countries">0</div>
-        <div class="stat-label"><?= $lang==='fa' ? 'کشور' : 'Countries' ?></div>
-      </div>
-      <div class="stat" role="listitem">
-        <div class="stat-num" data-target="98" data-suffix="%" aria-label="98% success rate">0</div>
-        <div class="stat-label"><?= $lang==='fa' ? 'نرخ موفقیت' : 'Success Rate' ?></div>
+        <div class="stat-num" aria-hidden="true">↗</div>
+        <div class="stat-label"><?= $lang==='fa' ? 'ارتباط با مشاور' : 'Human consultant' ?></div>
       </div>
     </div>
   </div>
+
+  <figure class="hero-visual<?= $heroImageMobile ? ' has-mobile-image' : '' ?>"<?= $heroImageAlt ? '' : ' aria-hidden="true"' ?>>
+    <?php if ($heroImage || $heroImageMobile): ?>
+    <picture>
+      <?php if ($heroImage && $heroImageMobile): ?>
+      <source media="(max-width: 768px)" srcset="<?= htmlspecialchars($heroImageMobile, ENT_QUOTES, 'UTF-8') ?>">
+      <?php endif; ?>
+    <img
+      src="<?= htmlspecialchars($heroImage ?: $heroImageMobile, ENT_QUOTES, 'UTF-8') ?>"
+      alt="<?= htmlspecialchars($heroImageAlt, ENT_QUOTES, 'UTF-8') ?>"
+      width="1200"
+      height="1000"
+      fetchpriority="high"
+      decoding="async">
+    </picture>
+    <?php else: ?>
+    <div class="hero-map-art">
+      <img src="<?= htmlspecialchars(asset('images/world-map.svg'), ENT_QUOTES, 'UTF-8') ?>" alt="" width="1200" height="800">
+      <span class="hero-map-orbit" aria-hidden="true"></span>
+    </div>
+    <?php endif; ?>
+    <span class="hero-visual-accent" aria-hidden="true"></span>
+  </figure>
 
 </section>
 
@@ -167,7 +181,7 @@ include 'includes/header.php';
         <span class="story-step-tag"><?= $lang==='fa' ? 'گام اول' : 'Step 1' ?></span>
         <div class="story-step-icon" aria-hidden="true">✈️</div>
         <h3><?= $lang==='fa' ? 'تصمیم به مهاجرت' : 'The Decision to Immigrate' ?></h3>
-        <p><?= $lang==='fa' ? 'سفر شما با یک تصمیم شروع می‌شود. تیم ما با مشاوره رایگان به شما کمک می‌کند مسیر درست را انتخاب کنید.' : 'Your journey begins with a decision. Our team helps you choose the right path with a free consultation.' ?></p>
+        <p><?= $lang==='fa' ? 'سفر شما با یک هدف شروع می‌شود. تیم ما در فهم گزینه‌ها و آماده‌سازی پرونده کنار شماست.' : 'Your journey begins with a goal. Our team helps you understand your options and prepare a complete case.' ?></p>
       </div>
 
       <!-- Step 2: Choose a service -->
@@ -176,7 +190,7 @@ include 'includes/header.php';
         <span class="story-step-tag blue"><?= $lang==='fa' ? 'گام دوم' : 'Step 2' ?></span>
         <div class="story-step-icon" aria-hidden="true">📋</div>
         <h3><?= $lang==='fa' ? 'انتخاب مسیر مهاجرتی' : 'Choosing Your Immigration Path' ?></h3>
-        <p><?= $lang==='fa' ? 'ویزای تحصیلی، کاری یا اقامت — ما تمام گزینه‌ها را بررسی می‌کنیم و بهترین مسیر را پیشنهاد می‌دهیم.' : 'Study visa, work permit, or residency — we review all options and recommend the best route for you.' ?></p>
+        <p><?= $lang==='fa' ? 'ویزای تحصیلی، مجوز کار یا اقامت — گزینه‌ها با توجه به شرایط و هدف شما بررسی می‌شوند.' : 'Study visas, work permits, and residency — options are reviewed according to your situation and goals.' ?></p>
       </div>
 
       <!-- Step 3: Select destination -->
@@ -185,7 +199,7 @@ include 'includes/header.php';
         <span class="story-step-tag"><?= $lang==='fa' ? 'گام سوم' : 'Step 3' ?></span>
         <div class="story-step-icon" aria-hidden="true">🌍</div>
         <h3><?= $lang==='fa' ? 'انتخاب کشور مقصد' : 'Selecting Your Destination' ?></h3>
-        <p><?= $lang==='fa' ? 'اتریش، آلمان، ترکیه یا کشور دیگری؟ ما اطلاعات کامل ویزا و شرایط اقامت را در اختیار شما قرار می‌دهیم.' : 'Austria, Germany, Turkey or another country? We provide full visa and residency information for every destination.' ?></p>
+        <p><?= $lang==='fa' ? 'کشور مقصد را با توجه به شرایط، هدف و الزامات رسمی بررسی کنید.' : 'Compare destination options according to your circumstances and the latest official requirements.' ?></p>
       </div>
 
       <!-- Step 4: Document preparation -->
@@ -194,7 +208,7 @@ include 'includes/header.php';
         <span class="story-step-tag blue"><?= $lang==='fa' ? 'گام چهارم' : 'Step 4' ?></span>
         <div class="story-step-icon" aria-hidden="true">🗂️</div>
         <h3><?= $lang==='fa' ? 'آماده‌سازی مدارک' : 'Document Preparation' ?></h3>
-        <p><?= $lang==='fa' ? 'از پاسپورت تا فرم‌های ویزا — متخصصان ما تمام مدارک را بررسی و تکمیل می‌کنند تا هیچ نقصی نداشته باشد.' : 'From passport to visa forms — our specialists review and complete all documents so nothing is missing.' ?></p>
+        <p><?= $lang==='fa' ? 'مدارک و فرم‌ها را بر اساس فهرست مربوط بررسی کنید و آن‌ها را سازمان‌دهی کنید.' : 'Review and organize application documents and forms against the requirements applicable to your case.' ?></p>
       </div>
 
       <!-- Step 5: New life begins -->
@@ -203,7 +217,7 @@ include 'includes/header.php';
         <span class="story-step-tag"><?= $lang==='fa' ? 'مقصد' : 'Destination' ?></span>
         <div class="story-step-icon" aria-hidden="true">🏠</div>
         <h3><?= $lang==='fa' ? 'شروع زندگی جدید' : 'Your New Life Begins' ?></h3>
-        <p><?= $lang==='fa' ? 'با دریافت ویزا، داستان جدید شما آغاز می‌شود. جهان پیوند حتی پس از مهاجرت در کنار شماست.' : "With your visa approved, your new story begins. JahanPaiwand stays by your side even after you've moved." ?></p>
+        <p><?= $lang==='fa' ? 'نتیجه نهایی به تصمیم مسئول مربوط بستگی دارد. جهان پیوند تا حد توافق‌شده در پیگیری و مشاوره همراه شماست.' : 'The final decision belongs to the relevant authority. JahanPaiwand provides agreed follow-up and consulting support.' ?></p>
       </div>
 
     </div><!-- /story-timeline -->
@@ -353,8 +367,8 @@ include 'includes/header.php';
     <div class="trust-grid">
       <div class="trust-item reveal">
         <span class="trust-icon">🏆</span>
-        <h4><?= $lang==='fa' ? 'تجربه اثبات‌شده' : 'Proven Experience' ?></h4>
-        <p><?= $lang==='fa' ? 'بیش از ۱۵ سال در صنعت مهاجرت' : 'Over 15 years in the immigration industry' ?></p>
+        <h4><?= $lang==='fa' ? 'بررسی پرونده' : 'Case Review' ?></h4>
+        <p><?= $lang==='fa' ? 'توضیح گزینه‌ها و شرایط قابل کاربرد' : 'Review of applicable options and conditions' ?></p>
       </div>
       <div class="trust-item reveal delay-1">
         <span class="trust-icon">🔒</span>
@@ -363,13 +377,13 @@ include 'includes/header.php';
       </div>
       <div class="trust-item reveal delay-2">
         <span class="trust-icon">🌍</span>
-        <h4><?= $lang==='fa' ? 'شبکه جهانی' : 'Global Network' ?></h4>
-        <p><?= $lang==='fa' ? 'شرکا در بیش از ۲۰ کشور' : 'Partners in over 20 countries' ?></p>
+        <h4><?= $lang==='fa' ? 'اطلاعات مقصد' : 'Destination Information' ?></h4>
+        <p><?= $lang==='fa' ? 'راهنمایی برای مقاصد فعال در خدمات سایت' : 'Guidance for destinations listed by JahanPaiwand' ?></p>
       </div>
       <div class="trust-item reveal delay-3">
         <span class="trust-icon">💬</span>
-        <h4><?= $lang==='fa' ? 'پشتیبانی ۲۴/۷' : '24/7 Support' ?></h4>
-        <p><?= $lang==='fa' ? 'همیشه در کنار شما هستیم' : 'We are always here for you' ?></p>
+        <h4><?= $lang==='fa' ? 'ارتباط انسانی' : 'Human Support' ?></h4>
+        <p><?= $lang==='fa' ? 'کمک در ساعات کاری اعلام‌شده' : 'Support during the published working hours' ?></p>
       </div>
     </div>
   </div>

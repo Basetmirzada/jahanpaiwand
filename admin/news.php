@@ -146,7 +146,7 @@ include 'includes/admin_header.php';
         </div>
         <?php endif; ?>
         <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" class="file-input">
-        <span class="file-hint">JPG, PNG, WEBP, GIF, SVG — max 5 MB. Recommended: 1200×628 px.</span>
+        <span class="file-hint">JPG, PNG, WEBP, GIF, SVG — max 5 MB. Recommended: 900 × 600 px · 3:2. Use 1200 × 630 px for social-sharing images.</span>
       </div>
     </div>
 

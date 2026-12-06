@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'delete_logo') {
         $key = $_POST['logo_key'] ?? '';
         $allowedKeys = ['site_logo','logo_white','logo_footer','logo_mobile','logo_admin','favicon',
-                        'hero_bg','hero_image','about_image','seo_og_image'];
+                        'hero_bg','hero_image','hero_image_mobile','about_image','seo_og_image'];
         if (in_array($key, $allowedKeys)) {
             $stmt = $pdo->prepare("SELECT value_en FROM settings WHERE setting_key=?");
             $stmt->execute([$key]);
@@ -45,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // Image/logo uploads using centralized secure_upload
         $imageKeys = ['site_logo','logo_white','logo_footer','logo_mobile','logo_admin','favicon',
-                      'hero_bg','hero_image','about_image','seo_og_image'];
+                      'hero_bg','hero_image','hero_image_mobile','about_image','seo_og_image'];
         foreach ($imageKeys as $key) {
             if (!empty($_FILES[$key]['name'])) {
                 $result = secure_upload($_FILES[$key], $key, $uploadDir);
@@ -282,7 +282,7 @@ include 'includes/admin_header.php';
     <div class="settings-label">
       <strong>Hero Background Image</strong>
       <span>Full-width background image behind hero text</span>
-      <span style="display:block;margin-top:4px;color:var(--blue);font-weight:600;font-size:.8rem">📐 Recommended: 1920×1080 px</span>
+      <span style="display:block;margin-top:4px;color:var(--blue);font-weight:600;font-size:.8rem">Recommended: 1920 × 900 px · 16:7.5</span>
     </div>
     <div class="settings-control">
       <?php $img = imgPreview($S, 'hero_bg', $uploadDir, base_url('uploads/')); if ($img): ?>
@@ -305,8 +305,8 @@ include 'includes/admin_header.php';
   <div class="settings-row">
     <div class="settings-label">
       <strong>Hero Feature Image</strong>
-      <span>Decorative image shown alongside hero text</span>
-      <span style="display:block;margin-top:4px;color:var(--blue);font-weight:600;font-size:.8rem">📐 Recommended: 800×600 px</span>
+      <span>Desktop image shown alongside the homepage headline</span>
+      <span style="display:block;margin-top:4px;color:var(--blue);font-weight:600;font-size:.8rem">Recommended: 1200 × 1000 px · 6:5</span>
     </div>
     <div class="settings-control">
       <?php $img = imgPreview($S, 'hero_image', $uploadDir, base_url('uploads/')); if ($img): ?>
@@ -321,8 +321,36 @@ include 'includes/admin_header.php';
         </form>
       </div>
       <?php endif; ?>
-      <input type="file" name="hero_image" accept="image/*" class="file-input">
-      <span class="file-hint">Max 2 MB. PNG with transparent background works best.</span>
+      <input type="file" name="hero_image" accept="image/jpeg,image/png,image/webp" class="file-input">
+      <span class="file-hint">JPG, PNG or WEBP; recommended max 2 MB (server limit 5 MB). Add descriptive alt text below.</span>
+      <div class="bilingual-inputs">
+        <div class="form-group"><label>Alt text (English)</label><input type="text" name="settings[hero_image_alt][en]" value="<?= htmlspecialchars(sv($S,'hero_image_alt')) ?>" maxlength="250"></div>
+        <div class="form-group"><label>متن جایگزین (دری/فارسی)</label><input type="text" name="settings[hero_image_alt][fa]" value="<?= htmlspecialchars(sv($S,'hero_image_alt','fa')) ?>" maxlength="250" dir="rtl"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="settings-row">
+    <div class="settings-label">
+      <strong>Hero Mobile Image</strong>
+      <span>Optional portrait crop for smaller screens</span>
+      <span style="display:block;margin-top:4px;color:var(--blue);font-weight:600;font-size:.8rem">Recommended: 750 × 1000 px · 3:4</span>
+    </div>
+    <div class="settings-control">
+      <?php $img = imgPreview($S, 'hero_image_mobile', $uploadDir, base_url('uploads/')); if ($img): ?>
+      <div class="current-image">
+        <img src="<?= htmlspecialchars($img) ?>" alt="Hero mobile image preview" style="max-height:100px;border-radius:8px;object-fit:cover;width:76px">
+        <span class="current-label"><?= basename($img) ?></span>
+        <form method="POST" style="display:inline;margin:0">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="delete_logo">
+          <input type="hidden" name="logo_key" value="hero_image_mobile">
+          <button type="submit" class="btn-sm btn-delete" onclick="return confirm('Remove the mobile hero image?')">Remove</button>
+        </form>
+      </div>
+      <?php endif; ?>
+      <input type="file" name="hero_image_mobile" accept="image/jpeg,image/png,image/webp" class="file-input">
+      <span class="file-hint">JPG, PNG or WEBP; recommended max 2 MB (server limit 5 MB). Displayed below 768 px; uses the desktop image alt text.</span>
     </div>
   </div>
 
@@ -357,7 +385,7 @@ include 'includes/admin_header.php';
     <div class="settings-label">
       <strong>About Image</strong>
       <span>Visual shown on the About page</span>
-      <span style="display:block;margin-top:4px;color:var(--blue);font-weight:600;font-size:.8rem">📐 Recommended: 700×560 px</span>
+      <span style="display:block;margin-top:4px;color:var(--blue);font-weight:600;font-size:.8rem">Recommended: 1200 × 900 px · 4:3</span>
     </div>
     <div class="settings-control">
       <?php $img = imgPreview($S, 'about_image', $uploadDir, base_url('uploads/')); if ($img): ?>
@@ -527,7 +555,7 @@ include 'includes/admin_header.php';
     <div class="settings-label">
       <strong>Open Graph Image</strong>
       <span>Image shown when sharing on social media</span>
-      <span style="display:block;margin-top:4px;color:var(--blue);font-weight:600;font-size:.8rem">📐 Recommended: 1200×630 px</span>
+      <span style="display:block;margin-top:4px;color:var(--blue);font-weight:600;font-size:.8rem">Recommended: 1200 × 630 px · 1.91:1</span>
     </div>
     <div class="settings-control">
       <?php $img = imgPreview($S, 'seo_og_image', $uploadDir, base_url('uploads/')); if ($img): ?>
@@ -544,6 +572,59 @@ include 'includes/admin_header.php';
       <?php endif; ?>
       <input type="file" name="seo_og_image" accept="image/*" class="file-input">
       <span class="file-hint">JPG or PNG, 1200×630 px. Max 2 MB.</span>
+    </div>
+  </div>
+</div>
+
+<!-- AI CONSULTANT -->
+<div class="settings-section">
+  <div class="settings-section-title">AI Consultant</div>
+  <div class="settings-row">
+    <div class="settings-label"><strong>Assistant Status</strong><span>Enable or disable website AI chat</span></div>
+    <div class="settings-control">
+      <select name="settings[ai_enabled][en]" style="max-width:260px">
+        <option value="false" <?= sv($S,'ai_enabled') === 'false' ? 'selected' : '' ?>>Disabled</option>
+        <option value="true" <?= sv($S,'ai_enabled') === 'true' ? 'selected' : '' ?>>Enabled</option>
+      </select>
+      <input type="hidden" name="settings[ai_enabled][fa]" value="<?= htmlspecialchars(sv($S,'ai_enabled','fa')) ?>">
+    </div>
+  </div>
+  <div class="settings-row">
+    <div class="settings-label"><strong>Provider</strong><span>Provider-independent adapter</span></div>
+    <div class="settings-control">
+      <select name="settings[ai_provider][en]" style="max-width:260px">
+        <option value="groq" <?= sv($S,'ai_provider') === 'groq' ? 'selected' : '' ?>>Groq</option>
+      </select>
+      <input type="hidden" name="settings[ai_provider][fa]" value="groq">
+    </div>
+  </div>
+  <div class="settings-row">
+    <div class="settings-label"><strong>Model</strong><span>Must match an available provider model</span></div>
+    <div class="settings-control">
+      <input type="text" name="settings[ai_model][en]" value="<?= htmlspecialchars(sv($S,'ai_model') ?: 'llama-3.3-70b-versatile') ?>" maxlength="150">
+      <input type="hidden" name="settings[ai_model][fa]" value="<?= htmlspecialchars(sv($S,'ai_model','fa') ?: 'llama-3.3-70b-versatile') ?>">
+    </div>
+  </div>
+  <div class="settings-row">
+    <div class="settings-label"><strong>Usage Limits</strong><span>Daily requests and per-IP window</span></div>
+    <div class="settings-control form-row">
+      <div class="form-group"><label>Daily limit per IP</label><input type="number" min="1" max="500" name="settings[ai_daily_limit][en]" value="<?= htmlspecialchars(sv($S,'ai_daily_limit') ?: '30') ?>"></div>
+      <div class="form-group"><label>Requests per 5 minutes</label><input type="number" min="1" max="100" name="settings[ai_rate_limit_per_ip][en]" value="<?= htmlspecialchars(sv($S,'ai_rate_limit_per_ip') ?: '10') ?>"></div>
+      <input type="hidden" name="settings[ai_daily_limit][fa]" value="<?= htmlspecialchars(sv($S,'ai_daily_limit','fa') ?: '30') ?>">
+      <input type="hidden" name="settings[ai_rate_limit_per_ip][fa]" value="<?= htmlspecialchars(sv($S,'ai_rate_limit_per_ip','fa') ?: '10') ?>">
+    </div>
+  </div>
+  <div class="settings-row">
+    <div class="settings-label"><strong>Output Limit</strong><span>Maximum generated response tokens</span></div>
+    <div class="settings-control">
+      <input type="number" min="128" max="700" name="settings[ai_max_output_tokens][en]" value="<?= htmlspecialchars(sv($S,'ai_max_output_tokens') ?: '700') ?>" style="max-width:180px">
+      <input type="hidden" name="settings[ai_max_output_tokens][fa]" value="<?= htmlspecialchars(sv($S,'ai_max_output_tokens','fa') ?: '700') ?>">
+    </div>
+  </div>
+  <div class="settings-row">
+    <div class="settings-label"><strong>API Credentials</strong><span>Never displayed by this page</span></div>
+    <div class="settings-control">
+      <span class="file-hint">Set GROQ_API_KEY in the server .env file. The key must never be entered into website content or this browser form.</span>
     </div>
   </div>
 </div>

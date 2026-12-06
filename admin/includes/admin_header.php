@@ -11,8 +11,8 @@ try {
     // Dynamic favicon
     $__fav = $__logos['favicon'] ?? '';
 } catch (Exception $e) { $__fav = ''; }
-if (!$logoSrc) $logoSrc = asset('images/logo.png');
-$__favHref = $__fav ? base_url('uploads/' . $__fav) : asset('images/favicon.ico');
+if (!$logoSrc) $logoSrc = asset('images/jahan-paiwand-logo.webp');
+$__favHref = $__fav ? base_url('uploads/' . $__fav) : asset('images/favicon.svg');
 ?>
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
@@ -21,7 +21,7 @@ $__favHref = $__fav ? base_url('uploads/' . $__fav) : asset('images/favicon.ico'
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JahanPaiwand Admin — <?= ucfirst($adminPage) ?></title>
   <meta name="robots" content="noindex,nofollow">
-  <link rel="icon" type="image/x-icon" href="<?= $__favHref ?>">
+  <link rel="icon" type="image/svg+xml" href="<?= $__favHref ?>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="<?= asset('css/admin.css') ?>">
 </head>

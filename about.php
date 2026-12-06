@@ -64,8 +64,8 @@ include 'includes/header.php';
         <p><?= htmlspecialchars(setting('about_mission')) ?></p>
         <p>
           <?= $lang==='fa'
-            ? 'تیم ما از متخصصان باتجربه تشکیل شده که در هر مرحله از فرآیند مهاجرت در کنار شما هستند. از اولین مشاوره تا دریافت ویزا، ما همراه شما هستیم.'
-            : 'Our team of experienced professionals stands by you at every step — from the first consultation to receiving your visa, we are with you.'
+            ? 'تیم ما گزینه‌های موجود را توضیح می‌دهد، به سازمان‌دهی مدارک مربوط کمک می‌کند و پیگیری توافق‌شده را هماهنگ می‌کند.'
+            : 'Our team explains available options, helps organize relevant documents, and coordinates agreed follow-up with clients.'
           ?>
         </p>
         <div class="values-list">
@@ -105,7 +105,7 @@ include 'includes/header.php';
   </div>
 </section>
 
-<!-- ═══ ANIMATED STATS ═══ -->
+<!-- ═══ VERIFIED PRINCIPLES ═══ -->
 <section class="section section-blue" style="position:relative;overflow:hidden">
   <!-- Globe decoration -->
   <div class="imm-float imm-globe" style="position:absolute;top:5%;right:3%;opacity:.12;width:100px;height:100px" aria-hidden="true"></div>
@@ -113,27 +113,27 @@ include 'includes/header.php';
   <div class="container">
     <div class="grid-4" style="text-align:center" role="list">
       <div class="reveal" role="listitem">
-        <div class="stat-num" data-target="500" data-suffix="+" style="font-size:3.2rem;font-weight:900;color:#fff;line-height:1" aria-label="500+ happy clients">0</div>
+        <div class="stat-num" style="font-size:2.4rem;font-weight:900;color:#fff;line-height:1" aria-hidden="true">۱</div>
         <div style="color:rgba(255,255,255,.7);font-size:.75rem;text-transform:uppercase;letter-spacing:1.2px;margin-top:8px">
-          <?= $lang==='fa' ? 'مشتری موفق' : 'Happy Clients' ?>
+          <?= $lang==='fa' ? 'مشاوره اولیه' : 'Initial consultation' ?>
         </div>
       </div>
       <div class="reveal delay-1" role="listitem">
-        <div class="stat-num" data-target="15" data-suffix="+" style="font-size:3.2rem;font-weight:900;color:#fff;line-height:1" aria-label="15+ years experience">0</div>
+        <div class="stat-num" style="font-size:2.4rem;font-weight:900;color:#fff;line-height:1" aria-hidden="true">۲</div>
         <div style="color:rgba(255,255,255,.7);font-size:.75rem;text-transform:uppercase;letter-spacing:1.2px;margin-top:8px">
-          <?= $lang==='fa' ? 'سال تجربه' : 'Years Experience' ?>
+          <?= $lang==='fa' ? 'بررسی پرونده' : 'Case review' ?>
         </div>
       </div>
       <div class="reveal delay-2" role="listitem">
-        <div class="stat-num" data-target="20" data-suffix="+" style="font-size:3.2rem;font-weight:900;color:#fff;line-height:1" aria-label="20+ countries">0</div>
+        <div class="stat-num" style="font-size:2.4rem;font-weight:900;color:#fff;line-height:1" aria-hidden="true">۳</div>
         <div style="color:rgba(255,255,255,.7);font-size:.75rem;text-transform:uppercase;letter-spacing:1.2px;margin-top:8px">
-          <?= $lang==='fa' ? 'کشور' : 'Countries' ?>
+          <?= $lang==='fa' ? 'راهنمایی مدارک' : 'Document guidance' ?>
         </div>
       </div>
       <div class="reveal delay-3" role="listitem">
-        <div class="stat-num" data-target="98" data-suffix="%" style="font-size:3.2rem;font-weight:900;color:var(--red);line-height:1" aria-label="98% success rate">0</div>
+        <div class="stat-num" style="font-size:2.4rem;font-weight:900;color:var(--red);line-height:1" aria-hidden="true">۴</div>
         <div style="color:rgba(255,255,255,.7);font-size:.75rem;text-transform:uppercase;letter-spacing:1.2px;margin-top:8px">
-          <?= $lang==='fa' ? 'نرخ موفقیت' : 'Success Rate' ?>
+          <?= $lang==='fa' ? 'پیگیری منظم' : 'Regular follow-up' ?>
         </div>
       </div>
     </div>

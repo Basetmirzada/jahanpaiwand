@@ -14,7 +14,7 @@ $_logoPrimary = setting('site_logo');
 $footerLogo   = $_logoFooter  ? base_url('uploads/' . $_logoFooter)
               : ($_logoWhite  ? base_url('uploads/' . $_logoWhite)
               : ($_logoPrimary ? base_url('uploads/' . $_logoPrimary)
-              : asset('images/logo.png')));
+              : asset('images/jahan-paiwand-logo.webp')));
 
 // Social links
 $socials = [
@@ -102,11 +102,56 @@ $socials = [
   <!-- Footer Bottom -->
   <div class="container footer-bottom">
     <p>&copy; <?= date('Y') ?> <?= htmlspecialchars($copyright) ?></p>
+    <span style="display:flex;gap:12px">
+      <a href="<?= base_url('privacy') ?>" style="color:var(--slate-dark);font-size:.75rem"><?= $lang === 'fa' ? 'حریم خصوصی' : 'Privacy' ?></a>
+      <a href="<?= base_url('terms') ?>" style="color:var(--slate-dark);font-size:.75rem"><?= $lang === 'fa' ? 'شرایط استفاده' : 'Terms' ?></a>
+    </span>
     <a href="<?= base_url('admin/login') ?>" style="color:var(--slate-dark);font-size:.75rem">
       <?= $lang === 'fa' ? 'پنل مدیریت' : 'Admin' ?>
     </a>
   </div>
 </footer>
+
+<aside class="ai-chat" id="aiChat" data-endpoint="<?= htmlspecialchars(base_url('api/ai-chat.php')) ?>" lang="<?= $lang ?>" dir="<?= $dir ?>" aria-label="<?= $lang === 'fa' ? 'مشاور هوشمند جهان پیوند' : 'JahanPaiwand AI Consultant' ?>">
+  <button class="ai-chat-launcher" id="aiChatLauncher" type="button" aria-controls="aiChatPanel" aria-expanded="false">
+    <span aria-hidden="true">💬</span>
+    <span><?= $lang === 'fa' ? 'پرسش از مشاور هوشمند' : 'Ask the AI consultant' ?></span>
+  </button>
+  <div class="ai-chat-panel" id="aiChatPanel" hidden>
+    <div class="ai-chat-header">
+      <div>
+        <strong><?= $lang === 'fa' ? 'مشاور هوشمند جهان پیوند' : 'JahanPaiwand AI Consultant' ?></strong>
+        <small><?= $lang === 'fa' ? 'راهنمایی عمومی؛ جایگزین مشاوره رسمی نیست' : 'General guidance, not official advice' ?></small>
+      </div>
+      <button type="button" id="aiChatClose" class="ai-chat-icon" aria-label="<?= $lang === 'fa' ? 'بستن گفتگو' : 'Close chat' ?>">×</button>
+    </div>
+    <div class="ai-chat-messages" id="aiChatMessages" role="log" aria-live="polite">
+      <div class="ai-message ai-message-assistant">
+        <?= $lang === 'fa'
+          ? 'سلام. من می‌توانم درباره مسیرهای عمومی مهاجرت، سفر و انتخاب کشور راهنمایی بدم. برای پرونده شخصی، با مشاور انسانی در ارتباط باشید.'
+          : 'Hello. I can provide general travel and immigration guidance. For personal advice, please contact a JahanPaiwand consultant.' ?>
+      </div>
+      <div class="ai-suggestions" aria-label="<?= $lang === 'fa' ? 'پرسش‌های پیشنهادی' : 'Suggested questions' ?>">
+        <button type="button" data-question="<?= $lang === 'fa' ? 'برای ویزای تحصیلی چه مدارک عمومی نیاز است؟' : 'What documents are commonly needed for a student visa?' ?>">
+          <?= $lang === 'fa' ? 'ویزای تحصیلی' : 'Student visa' ?>
+        </button>
+        <button type="button" data-question="<?= $lang === 'fa' ? 'برای یک کشور مشخص چه اطلاعاتی لازم است؟' : 'What information do I need for a destination country?' ?>">
+          <?= $lang === 'fa' ? 'کشور مقصد' : 'Destination country' ?>
+        </button>
+        <button type="button" data-question="<?= $lang === 'fa' ? 'می‌خواهم با مشاور انسانی ارتباط بگیرم.' : 'I want to contact a human consultant.' ?>">
+          <?= $lang === 'fa' ? 'درخواست مشاوره' : 'Request consultation' ?>
+        </button>
+      </div>
+    </div>
+    <form class="ai-chat-form" id="aiChatForm">
+      <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+      <label class="sr-only" for="aiChatInput"><?= $lang === 'fa' ? 'پیام شما' : 'Your message' ?></label>
+      <textarea id="aiChatInput" name="message" rows="1" maxlength="2000" required
+        placeholder="<?= $lang === 'fa' ? 'سوال خود را بنویسید...' : 'Write your question...' ?>"></textarea>
+      <button type="submit" id="aiChatSend" aria-label="<?= $lang === 'fa' ? 'ارسال' : 'Send' ?>">↑</button>
+    </form>
+    <button type="button" class="ai-chat-clear" id="aiChatClear"><?= $lang === 'fa' ? 'شروع گفتگوی تازه' : 'Start a new conversation' ?></button>
+  </aside>
 
 <script src="<?= asset('js/main.js') ?>" defer></script>
 </body>

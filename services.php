@@ -20,7 +20,7 @@ if (isset($_GET['id'])) {
 <section class="page-hero" style="position:relative;overflow:hidden">
   <!-- Passport + document decorations for service detail -->
   <div class="imm-float imm-passport"  style="position:absolute;top:18%;left:6%;opacity:.18" aria-hidden="true"></div>
-  <div class="imm-float imm-stamp"     style="position:absolute;bottom:22%;right:7%;opacity:.15;font-size:.5rem" aria-hidden="true">APPROVED</div>
+  <div class="imm-float imm-stamp"     style="position:absolute;bottom:22%;right:7%;opacity:.15;font-size:.5rem" aria-hidden="true">VISA</div>
   <div class="imm-float imm-boarding"  style="position:absolute;top:30%;right:5%;opacity:.16" aria-hidden="true"></div>
   <div class="page-hero-inner">
     <div style="font-size:3.8rem;margin-bottom:16px;line-height:1" aria-hidden="true">

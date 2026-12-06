@@ -53,9 +53,9 @@ try {
     $__key   = !empty($__logos['logo_admin']) ? 'logo_admin' : 'site_logo';
     if (!empty($__logos[$__key])) $logoSrc = base_url('uploads/' . $__logos[$__key]);
     $__fav   = $__logos['favicon'] ?? '';
-    $favHref = $__fav ? base_url('uploads/' . $__fav) : asset('images/favicon.ico');
+    $favHref = $__fav ? base_url('uploads/' . $__fav) : asset('images/favicon.svg');
 } catch (Exception $e) {
-    $favHref = asset('images/favicon.ico');
+    $favHref = asset('images/favicon.svg');
 }
 ?>
 <!DOCTYPE html>
