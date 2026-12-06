@@ -3,7 +3,7 @@ deployment:
   tasks:
     # Replace this with the exact document root shown in cPanel > Domains.
     # Example only: /home/CPANEL_USERNAME/public_html/
-    - 'export DEPLOYPATH="/home/CPANEL_USERNAME/REPLACE_WITH_DOMAIN_DOCUMENT_ROOT/"'
+    - 'export DEPLOYPATH="/home/jahan/public_html"'
     - 'if [ "$DEPLOYPATH" = "/home/CPANEL_USERNAME/REPLACE_WITH_DOMAIN_DOCUMENT_ROOT/" ]; then echo "Set DEPLOYPATH in .cpanel.yml to the verified domain document root." >&2; exit 1; fi'
     - 'test -d "$DEPLOYPATH" || { echo "Deployment target does not exist; verify DEPLOYPATH." >&2; exit 1; }'
     - '/bin/mkdir -p "$DEPLOYPATH/config" "$DEPLOYPATH/uploads" "$DEPLOYPATH/storage/logs" "$DEPLOYPATH/storage/backups"'
