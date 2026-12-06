@@ -3,31 +3,18 @@
 Premium bilingual (EN/FA) immigration consulting website.
 Redesigned from Raham Immigration → JahanPaiwand.
 
-## Quick Setup
+## Local setup
 
-### 1. Place files
-Copy the `Raham/` folder into your XAMPP/Laragon `htdocs` directory.
+1. Serve the repository root with PHP 8.1+ and Apache `mod_rewrite`, or use Herd.
+2. Create a local MySQL database and import `database/raham.sql` **only when setting up a new, empty database**. This file contains seed records; never import it over a database containing website content.
+3. Copy `.env.example` to `.env` and set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASS` to the values for your local database. Do not edit `includes/db.php` to add credentials.
+4. Open the local site URL. The admin panel is at `/admin/login.php`.
 
-### 2. Create database
-- Open phpMyAdmin → create database `raham_db`
-- Import `database/raham.sql`
+The login depends on the admin account already present in the selected database. Do not rely on credentials listed in old setup notes; use the account created for your database and change any initial password before public deployment.
 
-### 3. Configure DB (if needed)
-Edit `includes/db.php` if your credentials differ:
-```php
-define('DB_USER', 'root');
-define('DB_PASS', '');
-```
+## cPanel deployment
 
-### 4. Run
-- Site: `http://localhost/Raham/`
-- Admin: `http://localhost/Raham/admin/login.php`
-
-**Default admin credentials:**
-- Username: `admin@jahanpaiwand.com`
-- Password: `admin123`
-
-> ⚠️ Change the password immediately after first login.
+See [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md) for a step-by-step deployment, safe database handling, environment configuration, Git updates, and verification.
 
 ## Upload Your Logo
 1. Go to Admin → Settings → Branding & Identity
@@ -39,11 +26,11 @@ Append `?lang=fa` or `?lang=en` to any URL, or click the language button in the 
 
 ## Project Structure
 ```
-Raham/
+.
 ├── admin/           Admin panel (CMS)
 ├── assets/css/      main.css, rtl.css, admin.css
 ├── assets/js/       main.js (vanilla, no dependencies)
-├── assets/images/   world-map.svg, logo.png (your logo goes here)
+├── assets/images/   Brand assets and world-map.svg
 ├── database/        raham.sql
 ├── includes/        db.php, header.php, footer.php, lang.php
 ├── uploads/         User-uploaded images (auto-managed)
@@ -56,8 +43,8 @@ Raham/
 ```
 
 ## Design System
-- Primary Blue: `#05308C`
-- Primary Red:  `#BD031A`
-- Dark Navy:    `#0A0B3D`
-- Background:   `#FEFDF9`
+- Primary Blue: `#103C91`
+- Primary Red:  `#C8102E`
+- Dark Navy:    `#10264D`
+- Background:   `#FFFFFF`
 - Fonts: Plus Jakarta Sans (EN) + Vazirmatn (FA)
